@@ -118,7 +118,7 @@ struct LimitEngine {
     @discardableResult
     func save(_ limit: DailyLimit) -> SaveResult {
         today()
-        let limit = limit.cleaned
+        let limit = store.resolved(limit.cleaned)
         var limits = store.dailyLimits
         guard let index = limits.firstIndex(where: { $0.id == limit.id }) else {
             limits.append(limit)
@@ -127,7 +127,7 @@ struct LimitEngine {
         }
         // A newer edit replaces a waiting one for the same limit.
         store.limitChanges = store.limitChanges.filter { $0.limitID != limit.id }
-        if DailyLimit.isStricter(limit, than: limits[index]) {
+        if DailyLimit.isStricter(limit, than: store.resolved(limits[index])) {
             limits[index] = limit
             store.dailyLimits = limits
             if let used = store.limitDay?.used[limit.id], used >= limit.limitMinutes { block(limit.id) }
@@ -163,7 +163,7 @@ struct LimitEngine {
         let limits = store.dailyLimits
         guard store.registeredLimits != limits else { return nil }
         do {
-            if limits.isEmpty { scheduler.stop() } else { try scheduler.register(limits, allowing: store.alwaysAllowed) }
+            if limits.isEmpty { scheduler.stop() } else { try scheduler.register(limits.map(store.resolved)) }
             store.registeredLimits = limits
             return "limits: schedule set for \(limits.count)"
         } catch {
@@ -199,10 +199,9 @@ struct LimitEngine {
     func applyShields() {
         let day = store.limitDay
         let open = store.limitPass?.limitID
-        let allowed = store.alwaysAllowed
         var plan: ShieldPlan?
         for limit in store.dailyLimits where day?.blocks[limit.id] != nil && limit.id != open {
-            let next = ShieldPlan(blocking: limit.selection, allowing: allowed)
+            let next = ShieldPlan(blocking: limit.selection, allowing: store.allowed(for: limit))
             plan = plan.map { $0.merged(with: next) } ?? next
         }
         if let plan, !plan.isEmpty { shields.apply(plan) } else { shields.clear() }

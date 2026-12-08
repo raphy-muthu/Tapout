@@ -19,15 +19,20 @@ struct DailyLimit: Codable, Equatable, Identifiable {
     var usualMinutes: Int
     /// How long a limit pass opens the apps.
     var passMinutes: Int
+    /// Apps this limit never counts or closes. nil for limits saved before limits had their own list
+    /// (see `SharedStore.allowed(for:)`).
+    var allowed: FamilyActivitySelection?
 
     init(id: UUID = UUID(), name: String, selection: FamilyActivitySelection = FamilyActivitySelection(),
-         limitMinutes: Int = 15, usualMinutes: Int = 30, passMinutes: Int = 10) {
+         limitMinutes: Int = 15, usualMinutes: Int = 30, passMinutes: Int = 10,
+         allowed: FamilyActivitySelection? = nil) {
         self.id = id
         self.name = name
         self.selection = selection
         self.limitMinutes = limitMinutes
         self.usualMinutes = usualMinutes
         self.passMinutes = passMinutes
+        self.allowed = allowed
     }
 
     /// Whether anything is chosen.
@@ -49,8 +54,9 @@ struct DailyLimit: Codable, Equatable, Identifiable {
         return min(range.upperBound, max(range.lowerBound, stepped))
     }
 
-    /// Whether `new` is at least as strict as `old`: no more time, no longer passes, and every app `old` limited
-    /// still limited. A stricter edit applies at once; anything else waits until tomorrow (so it can't be used
+    /// Whether `new` is at least as strict as `old`: no more time, no longer passes, every app `old` limited
+    /// still limited, and nothing newly allowed. Compare resolved limits (`SharedStore.resolved`); a nil list
+    /// counts as empty here. A stricter edit applies at once; anything else waits until tomorrow (so it can't be used
     /// to get more time today).
     static func isStricter(_ new: DailyLimit, than old: DailyLimit) -> Bool {
         new.limitMinutes <= old.limitMinutes
@@ -58,6 +64,14 @@ struct DailyLimit: Codable, Equatable, Identifiable {
             && new.selection.applicationTokens.isSuperset(of: old.selection.applicationTokens)
             && new.selection.categoryTokens.isSuperset(of: old.selection.categoryTokens)
             && new.selection.webDomainTokens.isSuperset(of: old.selection.webDomainTokens)
+            && isSubset(new.allowed, of: old.allowed)
+    }
+
+    private static func isSubset(_ new: FamilyActivitySelection?, of old: FamilyActivitySelection?) -> Bool {
+        let new = new ?? FamilyActivitySelection(), old = old ?? FamilyActivitySelection()
+        return new.applicationTokens.isSubset(of: old.applicationTokens)
+            && new.categoryTokens.isSubset(of: old.categoryTokens)
+            && new.webDomainTokens.isSubset(of: old.webDomainTokens)
     }
 }
 

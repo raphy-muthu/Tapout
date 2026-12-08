@@ -149,6 +149,10 @@ struct AppsStep: View {
                         .contentShape(Rectangle())
                 }
             }
+            Text("For your first mode. Each mode and daily limit can keep its own list later.")
+                .font(.tFootnote)
+                .foregroundStyle(Color.inkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .card()
     }

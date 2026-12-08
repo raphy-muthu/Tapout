@@ -2,12 +2,11 @@ import AVKit
 import PhotosUI
 import SwiftUI
 
-/// Video Check's setup, pushed from Settings: on or off, the clip, the apps, how long "Yes" frees an app, and how
+/// The Video Check tab: on or off, the clip, the apps, how long "Yes" frees an app, and how
 /// to make the Shortcuts automation for each app.
 struct VideoCheckSetupView: View {
     let model: VideoCheckModel
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.isLocked) private var isLocked
     @State private var picked: PhotosPickerItem?
 
@@ -29,8 +28,6 @@ struct VideoCheckSetupView: View {
             .padding(.vertical, Space.xs)
         }
         .scrollIndicators(.hidden)
-        .background(Color.bg.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: picked) { _, item in
             guard let item else { return }
             Task {
@@ -46,12 +43,9 @@ struct VideoCheckSetupView: View {
     }
 
     private var header: some View {
-        ZStack {
-            Text("Video Check").font(.tHeadline).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
-            HStack {
-                CircleIconButton(systemImage: "chevron.left", label: "Back") { dismiss() }
-                Spacer()
-            }
+        HStack {
+            Text("Video Check").font(.tLargeTitle).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
+            Spacer()
         }
         .frame(minHeight: 44)
     }

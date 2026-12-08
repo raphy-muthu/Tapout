@@ -78,9 +78,9 @@ enum ScheduledLock {
         return (.lock(mode), start)
     }
 
-    /// Whether `mode` blocks anything, with the always-allowed apps taken out.
+    /// Whether `mode` blocks anything, with its always-allowed apps taken out.
     static func modeHasApps(_ mode: Mode, store: SharedStore) -> Bool {
-        !ShieldPlan(blocking: mode.selection, allowing: store.alwaysAllowed).isEmpty
+        !ShieldPlan(blocking: mode.selection, allowing: store.allowed(for: mode)).isEmpty
     }
 
     /// The mode a timer ending now hands over to: one whose scheduled window is running and that a schedule

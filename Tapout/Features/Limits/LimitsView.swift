@@ -1,14 +1,13 @@
 import FamilyControls
 import SwiftUI
 
-/// Daily limits, pushed from Settings: each limit's use today, its block, and the week's limit passes.
+/// The Limits tab: each daily limit's use today, its block, and the week's limit passes.
 /// Read-only during a lock, like the rest of Settings.
 struct LimitsView: View {
     let limits: LimitsModel
     /// Opens a limit's pass screen.
     let onUsePass: (DailyLimit) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.isLocked) private var isLocked
     @State private var editing: DailyLimit?
 
@@ -35,8 +34,6 @@ struct LimitsView: View {
             .padding(.vertical, Space.xs)
         }
         .scrollIndicators(.hidden)
-        .background(Color.bg.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $editing) { limit in
             LimitEditor(limits: limits, limit: limit, isNew: !limits.limits.contains { $0.id == limit.id })
         }
@@ -44,17 +41,7 @@ struct LimitsView: View {
     }
 
     private var header: some View {
-        ZStack {
-            Text("Daily limits")
-                .font(.tHeadline)
-                .foregroundStyle(Color.ink)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
-                CircleIconButton(systemImage: "chevron.left", label: "Back") { dismiss() }
-                Spacer()
-            }
-        }
-        .frame(minHeight: 44)
+        ScreenHeader(title: "Limits", addLabel: "Add a limit") { editing = DailyLimit(name: "") }
     }
 
     private var passesCard: some View {

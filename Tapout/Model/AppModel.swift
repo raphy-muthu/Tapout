@@ -247,14 +247,6 @@ final class AppModel {
         LockStats.lockCount(at: uid, in: history)
     }
 
-    // MARK: Always allowed
-
-    func updateAlwaysAllowed(_ selection: FamilyActivitySelection) {
-        guard !isLockedInStore else { return }
-        store.alwaysAllowed = selection
-        reload()
-    }
-
     // MARK: Locks
 
     enum TagCheck: Equatable {
@@ -518,6 +510,7 @@ final class AppModel {
         var mode = activeMode
         mode.selection = selection
         mode.schedule = schedule
+        mode.allowed = alwaysAllowed
         save(mode)
         store.alwaysAllowed = alwaysAllowed
         store.interests = interests

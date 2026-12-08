@@ -1,7 +1,7 @@
 import FamilyControls
 import ManagedSettings
 
-/// What one lock shields: the mode's apps, categories and sites, minus the always-allowed ones.
+/// What one lock shields: the mode's apps, categories and sites, minus that mode's always-allowed ones.
 /// A category can't drop single apps from its token, so allowed apps become category exceptions.
 struct ShieldPlan: Equatable {
     var applications: Set<ApplicationToken>
@@ -31,6 +31,7 @@ extension SharedStore {
     var activeShieldPlan: ShieldPlan {
         let modes = self.modes
         let mode = modes.first { $0.id == activeModeID } ?? modes.first
-        return ShieldPlan(blocking: mode?.selection ?? FamilyActivitySelection(), allowing: alwaysAllowed)
+        return ShieldPlan(blocking: mode?.selection ?? FamilyActivitySelection(),
+                          allowing: mode.map(allowed(for:)) ?? alwaysAllowed)
     }
 }

@@ -42,19 +42,24 @@ struct Mode: Codable, Equatable, Identifiable {
     var schedule: ModeSchedule?
     /// Places that can unlock this mode. Empty means any paired place.
     var unlockPlaces: Set<TagUID>
+    /// Apps this mode never blocks, in every kind of lock it runs (tag, timer, schedule).
+    /// nil for modes saved before modes had their own list: they use the starter list (see `SharedStore.allowed(for:)`).
+    var allowed: FamilyActivitySelection?
 
     init(
         id: UUID = UUID(),
         name: String,
         selection: FamilyActivitySelection = FamilyActivitySelection(),
         schedule: ModeSchedule? = nil,
-        unlockPlaces: Set<TagUID> = []
+        unlockPlaces: Set<TagUID> = [],
+        allowed: FamilyActivitySelection? = nil
     ) {
         self.id = id
         self.name = name
         self.selection = selection
         self.schedule = schedule
         self.unlockPlaces = unlockPlaces
+        self.allowed = allowed
     }
 
     /// Apps plus categories, for "6 apps" labels.

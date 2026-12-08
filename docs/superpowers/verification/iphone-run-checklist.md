@@ -186,8 +186,8 @@ Read this part once. Later checks say "see A5" instead of repeating these steps.
   - **Do:**
     1. **Modes** tab → open the selected mode → **Edit**.
     2. In the block section, open the app picker. Choose a whole category (for example **Social**) and one single app (for example a game). Tap **Done**, then **Save**.
-    3. Go to Home → gear → Tapout's Settings → **Always allowed**. Pick one app from inside that category. Tap **Done**.
-  - **Expect:** the mode shows its blocked items; Tapout's Settings shows "1 app" next to Always allowed.
+    3. In the same editor, tap the **Always allowed** row and pick one app from inside that category. Tap **Done**, then **Save**.
+  - **Expect:** the editor shows the blocked items and "1 app" next to Always allowed.
 
 - [ ] **Lock with the tag.** (4A, 5)
   - **Do:** on Home, tap **Scan** and hold the PAIR tag to the phone. Then go to the Home Screen and look at the small widget.
@@ -916,11 +916,11 @@ Fixed after the sweep. The clock checks matter most: they are what a determined 
 
 ## 21. Phase 15: daily limits
 
-Before this section, in Xcode open **Signing & Capabilities** for the new **TapoutShieldAction** target and check that it signs with the App Group ticked (see "Before you start"). Daily limits are in **Tapout's Settings → Daily limits**. Use an app you can spare for a day, such as a game or a social app. Keep the Lab's log (A3) handy: limit events start with "limits:" or "limit:".
+Before this section, in Xcode open **Signing & Capabilities** for the new **TapoutShieldAction** target and check that it signs with the App Group ticked (see "Before you start"). Daily limits are on the **Limits** screen of the tab wheel. Use an app you can spare for a day, such as a game or a social app. Keep the Lab's log (A3) handy: limit events start with "limits:" or "limit:".
 
 - [ ] **Add a limit.** (15)
   - **Why:** the setup screen must save a working limit.
-  - **Do:** 1. Tapout's Settings → **Daily limits** → **Add a limit**. 2. Type a name ("Social"). 3. Tap the apps row and pick one app. Tap **Done**. 4. Set **Daily limit** to 5 min with the minus button. 5. Leave **Usual time** at 30 min and the pass at 10 min. 6. Tap **Save**.
+  - **Do:** 1. Spin the tab wheel to **Limits** → **Add a limit**. 2. Type a name ("Social"). 3. Tap the apps row and pick one app. Tap **Done**. 4. Set **Daily limit** to 5 min with the minus button. 5. Leave **Usual time** at 30 min and the pass at 10 min. 6. Tap **Save**.
   - **Expect:** the sheet closes. The Daily limits screen shows a "Social" card with "1 app", a bar and "0 of 5 min used today". The Lab log has "limits: schedule set for 1".
 
 - [ ] **The limit blocks the app.** (15)
@@ -961,7 +961,7 @@ Before this section, in Xcode open **Signing & Capabilities** for the new **Tapo
 
 ## 22. Phase 16: Video Check
 
-Video Check is in **Tapout's Settings → Video Check**. It needs a short video in your Photos library: a 10-second clip and a clip over 2 minutes. Use an app from the list that you have installed (Instagram is used below).
+Video Check is on the **Video Check** screen of the tab wheel. It needs a short video in your Photos library: a 10-second clip and a clip over 2 minutes. Use an app from the list that you have installed (Instagram is used below).
 
 - [ ] **Choose a clip.** (16)
   - **Do:** 1. Tapout's Settings → **Video Check**. 2. Tap **Choose a clip**, pick your 10-second video. 3. Turn **Video Check** on. 4. Turn **Instagram** on. 5. Choose **10 min** under "After Yes, the app stays free for".
@@ -1002,3 +1002,31 @@ Video Check is in **Tapout's Settings → Video Check**. It needs a short video 
 - [ ] **Other apps and sound.** (16)
   - **Do:** make an automation for an app not in the list, using **Other app**. Open it and tap Yes. Also try a 60-second music video as your clip.
   - **Expect:** for Other, Tapout says "Go back to your app" because it can't open that app. The music video plays smoothly with sound.
+
+## 23. Tab wheel and per-mode always-allowed apps (2026-12-08)
+
+- [ ] **The wheel spins and stops.**
+  - **Do:** on Home, swipe left on the tab bar, slowly, then fast. Then tap an icon two places from the centre.
+  - **Expect:** the six screens pass the centre window in this order: Home, Modes, Places, Limits, Video Check, Insights. You feel a light tick as each passes. The centre one shows its name under the icon. The screen opens a moment after the wheel stops. A tap on an icon turns it to the centre and opens it. The wheel stops at Home and at Insights (it doesn't wrap).
+  - **If not:** note if a screen opened while the wheel was still moving, or if it stopped between two icons.
+
+- [ ] **VoiceOver and Settings links.**
+  - **Do:** 1. Turn on VoiceOver. Select the tab bar and swipe up, then down. 2. Turn VoiceOver off. Open Home → gear → Settings and tap **Daily limits**, then go back and tap **Video Check**.
+  - **Expect:** 1. VoiceOver says "Screens, Home, adjustable" and each swipe opens the next or previous screen. 2. Each row closes Settings and the wheel turns to that screen.
+
+- [ ] **Each mode keeps its own allowed apps.**
+  - **Do:** 1. Edit mode A: block a category, and under **Always allowed** pick app X from it. Save. 2. Edit mode B: block the same category, and allow nothing. Save. 3. Select mode A and lock with a tag. Open app X. Unlock. 4. Select mode B and lock. Open app X. Unlock.
+  - **Expect:** in mode A, app X opens. In mode B, app X shows **Sealed**. Settings has no "Always allowed" row now.
+
+- [ ] **Timer and schedule use the mode's list.**
+  - **Do:** with mode A selected, start a 5-minute timer lock and open app X. Then give mode A a schedule starting in 2 minutes and wait for it.
+  - **Expect:** app X opens in both locks.
+
+- [ ] **Each limit keeps its own list.**
+  - **Do:** 1. Add a limit with a category and, under **Never limited**, one app from that category. Save. 2. Use that app for more than the limit.
+  - **Expect:** that app is not counted and never shows "Limit reached". Adding more apps to **Never limited** later shows "Starts tomorrow"; removing some applies at once.
+
+- [ ] **Old modes keep the onboarding list.**
+  - **Do:** on a phone that had Tapout before this change, open a mode you haven't edited since.
+  - **Expect:** **Always allowed** shows the apps you chose in onboarding (or in the old Settings row), and locks still let them open.
+

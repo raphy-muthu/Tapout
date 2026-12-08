@@ -7,9 +7,7 @@ struct SettingsView: View {
     let passesLeft: Int
     let onOpenTab: (AppTab) -> Void
     var limitCount = 0
-    var onOpenLimits: () -> Void = {}
     var videoCheckOn = false
-    var onOpenVideoCheck: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isLocked) private var isLocked
@@ -17,7 +15,6 @@ struct SettingsView: View {
     @AppStorage(AppSettings.hapticsKey) private var haptics = true
     @AppStorage(AppSettings.liveActivityKey) private var liveActivity = true
     @AppStorage(AppSettings.appearanceKey) private var appearance = Appearance.system
-    @State private var pickingAllowed = false
     #if DEBUG
     @State private var showingLab = false
     #endif
@@ -38,13 +35,6 @@ struct SettingsView: View {
         .scrollIndicators(.hidden)
         .background(Color.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .familyActivityPicker(
-            isPresented: $pickingAllowed,
-            selection: Binding(get: { model.alwaysAllowed }, set: { if !isLocked { model.updateAlwaysAllowed($0) } })
-        )
-        .onChange(of: isLocked) { _, locked in
-            if locked { pickingAllowed = false }
-        }
         #if DEBUG
         .sheet(isPresented: $showingLab) { LabView(model: model) }
         #endif
@@ -88,9 +78,8 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             SettingsRow(title: "Places", value: "\(model.places.count)") { onOpenTab(.places) }
             SettingsRow(title: "Modes", value: "\(model.modes.count)") { onOpenTab(.modes) }
-            SettingsRow(title: "Always allowed", value: Copy.count(allowedCount, "app", "apps")) { pickingAllowed = true }
-            SettingsRow(title: "Daily limits", value: "\(limitCount)") { onOpenLimits() }
-            SettingsRow(title: "Video Check", value: videoCheckOn ? "On" : "Off") { onOpenVideoCheck() }
+            SettingsRow(title: "Daily limits", value: "\(limitCount)") { onOpenTab(.limits) }
+            SettingsRow(title: "Video Check", value: videoCheckOn ? "On" : "Off") { onOpenTab(.videoCheck) }
         }
         .disabled(isLocked)
         .padding(.horizontal, 20)
@@ -164,10 +153,6 @@ struct SettingsView: View {
             #endif
         }
         .padding(.top, Space.lg)
-    }
-
-    private var allowedCount: Int {
-        model.alwaysAllowed.applicationTokens.count + model.alwaysAllowed.categoryTokens.count
     }
 }
 

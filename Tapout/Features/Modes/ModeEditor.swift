@@ -18,6 +18,9 @@ struct ModeEditor: View {
 
     init(model: AppModel, mode: Mode) {
         self.model = model
+        var mode = mode
+        // A mode saved before modes had their own list starts from the starter list.
+        if mode.allowed == nil { mode.allowed = model.alwaysAllowed }
         _draft = State(initialValue: mode)
         _days = State(initialValue: mode.schedule?.days ?? [])
         _start = State(initialValue: ClockMinutes.date(mode.schedule?.start ?? 9 * 60))
@@ -32,6 +35,8 @@ struct ModeEditor: View {
                 nameField.padding(.vertical, Space.md)
                 Group {
                     blockCard
+                    AllowedAppsCard(title: "Always allowed", note: Self.allowedNote, selection: allowedBinding,
+                                    horizontalPadding: Space.lg)
                     whenCard
                     unlockCard
                 }
@@ -87,6 +92,12 @@ struct ModeEditor: View {
             .disabled(!canSave)
             .opacity(canSave ? 1 : 0.45)
         }
+    }
+
+    static let allowedNote = "Never blocked while this mode is on: tag locks, timer locks and its schedule. Other modes keep their own list."
+
+    private var allowedBinding: Binding<FamilyActivitySelection> {
+        Binding(get: { draft.allowed ?? FamilyActivitySelection() }, set: { draft.allowed = $0 })
     }
 
     /// Ember while locked, as everywhere. Only the glass look uses it.

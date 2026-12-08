@@ -5,8 +5,6 @@ import WidgetKit
 /// Screens pushed over the tabs. The tab bar belongs to the root, so pushed screens cover it.
 enum Route: Hashable {
     case settings
-    case limits
-    case videoCheck
 }
 
 /// Full-screen moments over everything.
@@ -107,12 +105,7 @@ struct RootView: View {
                 switch route {
                 case .settings:
                     SettingsView(model: model, passesLeft: engine.passesLeft, onOpenTab: open,
-                                 limitCount: limits.limits.count, onOpenLimits: { path.append(.limits) },
-                                 videoCheckOn: videoCheck.settings.isOn, onOpenVideoCheck: { path.append(.videoCheck) })
-                case .limits:
-                    LimitsView(limits: limits) { limit in cover = .limitPass(limit) }
-                case .videoCheck:
-                    VideoCheckSetupView(model: videoCheck)
+                                 limitCount: limits.limits.count, videoCheckOn: videoCheck.settings.isOn)
                 }
             }
         }
@@ -309,6 +302,12 @@ struct RootView: View {
                 .environment(\.glassControls, livingGlass)
         case .places:
             PlacesView(model: model)
+                .environment(\.glassControls, livingGlass)
+        case .limits:
+            LimitsView(limits: limits) { limit in cover = .limitPass(limit) }
+                .environment(\.glassControls, livingGlass)
+        case .videoCheck:
+            VideoCheckSetupView(model: videoCheck)
                 .environment(\.glassControls, livingGlass)
         case .insights:
             InsightsView(model: model, limits: limits, videoCheck: videoCheck)

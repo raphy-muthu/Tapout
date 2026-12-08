@@ -36,12 +36,12 @@ enum LimitPlan {
         return (id, minutes)
     }
 
-    /// Every limit's events, with the always-allowed apps taken out. A limit with nothing left to count has none.
-    static func events(for limits: [DailyLimit], allowing allowed: FamilyActivitySelection)
-        -> [DeviceActivityEvent.Name: DeviceActivityEvent] {
+    /// Every limit's events, with each limit's allowed apps taken out. Pass resolved limits
+    /// (`SharedStore.resolved`). A limit with nothing left to count has none.
+    static func events(for limits: [DailyLimit]) -> [DeviceActivityEvent.Name: DeviceActivityEvent] {
         var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
         for limit in limits {
-            let plan = ShieldPlan(blocking: limit.selection, allowing: allowed)
+            let plan = ShieldPlan(blocking: limit.selection, allowing: limit.allowed ?? FamilyActivitySelection())
             guard !plan.isEmpty else { continue }
             for minutes in steps(for: limit.limitMinutes) {
                 events[eventName(limitID: limit.id, minutes: minutes)] = DeviceActivityEvent(
@@ -55,15 +55,16 @@ enum LimitPlan {
 
 /// Starts or stops the limits schedule. A protocol, so tests can record instead.
 protocol LimitScheduling {
-    func register(_ limits: [DailyLimit], allowing allowed: FamilyActivitySelection) throws
+    /// `limits` are resolved, so each carries its own allowed apps.
+    func register(_ limits: [DailyLimit]) throws
     func stop()
 }
 
 struct LimitScheduler: LimitScheduling {
-    func register(_ limits: [DailyLimit], allowing allowed: FamilyActivitySelection) throws {
+    func register(_ limits: [DailyLimit]) throws {
         let center = DeviceActivityCenter()
         center.stopMonitoring([LimitPlan.activity])
-        let events = LimitPlan.events(for: limits, allowing: allowed)
+        let events = LimitPlan.events(for: limits)
         guard !events.isEmpty else { return }
         try center.startMonitoring(LimitPlan.activity, during: LimitPlan.schedule, events: events)
     }
@@ -77,7 +78,7 @@ struct LimitScheduler: LimitScheduling {
 final class NoLimitScheduling: LimitScheduling {
     private(set) var registered: [[DailyLimit]] = []
     var failure: (any Error)?
-    func register(_ limits: [DailyLimit], allowing allowed: FamilyActivitySelection) throws {
+    func register(_ limits: [DailyLimit]) throws {
         if let failure { throw failure }
         registered.append(limits)
     }

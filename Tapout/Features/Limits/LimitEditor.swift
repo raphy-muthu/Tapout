@@ -17,7 +17,8 @@ struct LimitEditor: View {
     init(limits: LimitsModel, limit: DailyLimit, isNew: Bool) {
         self.limits = limits
         self.isNew = isNew
-        _draft = State(initialValue: limit)
+        // A limit saved before limits had their own list, or a new one, starts from the starter list.
+        _draft = State(initialValue: limits.engine.store.resolved(limit))
     }
 
     var body: some View {
@@ -28,6 +29,9 @@ struct LimitEditor: View {
                 nameField
                 Group {
                     appsCard
+                    AllowedAppsCard(title: "Never limited", note: Self.allowedNote,
+                                    selection: Binding(get: { draft.allowed ?? FamilyActivitySelection() },
+                                                       set: { draft.allowed = $0 }))
                     stepperCard(title: "Daily limit", value: $draft.limitMinutes, range: DailyLimit.limitRange,
                                 note: "After this much use today, the apps close until midnight.")
                     stepperCard(title: "Usual time", value: $draft.usualMinutes, range: DailyLimit.usualRange,
@@ -63,6 +67,8 @@ struct LimitEditor: View {
             if locked { picking = false }
         }
     }
+
+    static let allowedNote = "Not counted toward this limit and never closed by it. Each limit keeps its own list; allowing more starts tomorrow."
 
     private var header: some View {
         HStack {
@@ -105,7 +111,7 @@ struct LimitEditor: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text("Choose apps you can live without, like social apps. Don't limit Phone, Messages or Maps. Always-allowed apps are never limited.")
+            Text("Choose apps you can live without, like social apps. Don't limit Phone, Messages or Maps.")
                 .font(.tFootnote)
                 .foregroundStyle(Color.inkTertiary)
                 .fixedSize(horizontal: false, vertical: true)
