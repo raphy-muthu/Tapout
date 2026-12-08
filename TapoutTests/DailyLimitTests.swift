@@ -323,6 +323,23 @@ struct LimitEngineTests {
         #expect(scheduler.registered.count == 1)
     }
 
+    /// A new name, usual time or pass length isn't in the schedule, so it doesn't restart it; new minutes do.
+    @Test func aRenameKeepsTheSchedule() {
+        let scheduler = NoLimitScheduling()
+        var limit = savedLimit()
+        let engine = engine()
+        engine.registerIfChanged(scheduler)
+        limit.name = "Renamed"
+        limit.usualMinutes += DailyLimit.step
+        engine.save(limit)
+        #expect(engine.registerIfChanged(scheduler) == nil)
+        #expect(engine.store.registeredLimits?.first?.name == "Renamed")
+        limit.limitMinutes = max(DailyLimit.limitRange.lowerBound, limit.limitMinutes - DailyLimit.step)
+        engine.save(limit)
+        #expect(engine.registerIfChanged(scheduler) != nil)
+        #expect(scheduler.registered.count == 2)
+    }
+
     /// Decision D8: the lock's emergency pass doesn't touch daily limits.
     @Test func anEmergencyPassLeavesLimitBlocksAlone() throws {
         let limit = savedLimit()

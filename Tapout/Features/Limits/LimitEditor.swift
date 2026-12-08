@@ -97,7 +97,7 @@ struct LimitEditor: View {
     private var nameField: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             SectionLabel(text: "Name")
-            TextField("Name", text: $draft.name, prompt: Text("Social").foregroundStyle(Color.inkTertiary))
+            TextField("Name", text: $draft.name, prompt: Text("Name").foregroundStyle(Color.inkTertiary))
                 .textInputAutocapitalization(.words)
                 .font(.tLargeTitle)
                 .foregroundStyle(Color.ink)

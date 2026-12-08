@@ -166,13 +166,28 @@ struct LimitEngine {
     @discardableResult
     func registerIfChanged(_ scheduler: any LimitScheduling) -> String? {
         let limits = store.dailyLimits
-        guard store.registeredLimits != limits else { return nil }
+        // The name, usual time and pass length aren't in the schedule, so a change to only those keeps it.
+        guard store.registeredLimits.map(Self.scheduleShape) != Self.scheduleShape(limits) else {
+            if store.registeredLimits != limits { store.registeredLimits = limits }
+            return nil
+        }
         do {
             if limits.isEmpty { scheduler.stop() } else { try scheduler.register(limits.map(store.resolved)) }
             store.registeredLimits = limits
             return "limits: schedule set for \(limits.count)"
         } catch {
             return "limits: schedule failed: \(error)"
+        }
+    }
+
+    /// The limits with only what the schedule's events are built from.
+    static func scheduleShape(_ limits: [DailyLimit]) -> [DailyLimit] {
+        limits.map { limit in
+            var shape = limit
+            shape.name = ""
+            shape.usualMinutes = 0
+            shape.passMinutes = 0
+            return shape
         }
     }
 

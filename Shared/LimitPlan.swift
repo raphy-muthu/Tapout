@@ -68,17 +68,36 @@ protocol LimitScheduling {
     func stop()
 }
 
+/// Talks to DeviceActivity on its own serial queue. `startMonitoring` is a blocking call to the system's usage
+/// agent, which can take seconds (and retries when the agent is slow to answer), so it must not run on the main
+/// thread: saving a limit froze the screen while it ran. The order of calls is kept by the serial queue.
 struct LimitScheduler: LimitScheduling {
+    private static let queue = DispatchQueue(label: "tapout.limits.schedule", qos: .utility)
+
+    /// DeviceActivity's types aren't marked Sendable; the events are built here and only read on the queue.
+    private struct Events: @unchecked Sendable { let value: [DeviceActivityEvent.Name: DeviceActivityEvent] }
+
     func register(_ limits: [DailyLimit]) throws {
-        let center = DeviceActivityCenter()
-        center.stopMonitoring([LimitPlan.activity])
-        let events = LimitPlan.events(for: limits)
-        guard !events.isEmpty else { return }
-        try center.startMonitoring(LimitPlan.activity, during: LimitPlan.schedule, events: events)
+        let events = Events(value: LimitPlan.events(for: limits))
+        Self.queue.async {
+            let center = DeviceActivityCenter()
+            center.stopMonitoring([LimitPlan.activity])
+            guard !events.value.isEmpty else { return }
+            do {
+                try center.startMonitoring(LimitPlan.activity, during: LimitPlan.schedule, events: events.value)
+            } catch {
+                // Forget what was registered, so the next sync tries again.
+                let store = SharedStore.appGroup()
+                store.registeredLimits = nil
+                store.appendLog("limits: schedule failed: \(error)", source: .app)
+            }
+        }
     }
 
     func stop() {
-        DeviceActivityCenter().stopMonitoring([LimitPlan.activity, LimitPlan.relockActivity])
+        Self.queue.async {
+            DeviceActivityCenter().stopMonitoring([LimitPlan.activity, LimitPlan.relockActivity])
+        }
     }
 }
 
