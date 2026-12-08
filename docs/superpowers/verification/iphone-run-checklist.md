@@ -1030,3 +1030,31 @@ Video Check is on the **Video Check** screen of the tab wheel. It needs a short 
   - **Do:** on a phone that had Tapout before this change, open a mode you haven't edited since.
   - **Expect:** **Always allowed** shows the apps you chose in onboarding (or in the old Settings row), and locks still let them open.
 
+
+## 24. A custom time for each app (2026-12-08)
+
+The simulator can't pick apps, so these checks are iPhone only. Use two apps you can spare for a day (called app A and app B below). Keep the Lab's log (A3) handy: an app's own events log "app limit:".
+
+- [ ] **Give one app its own time.**
+  - **Do:** 1. Limits → **Add a limit**. Name it, tap the apps row, and pick app A and app B (single apps, not a category). Tap **Done**. 2. In **Time per app**, tap **Set time** next to app A and set it to 5 min with the minus button. Leave app B as **Shared**. 3. Set the **Shared daily limit** to 15 min. Tap **Save**.
+  - **Expect:** the card on Limits says "2 apps · 1 with its own time", shows the shared bar ("0 of 15 min used today"), and a row for app A with its own bar and "0 of 5 min".
+
+- [ ] **The app closes on its own time.**
+  - **Do:** use app A for a little over 5 minutes. Then open app B.
+  - **Expect:** within a few minutes after 5 minutes, app A shows **"Limit reached"** with **Use a limit pass**. App A's row says **Blocked**. App B still opens, and the shared bar has not moved (app A's use is not counted in it). The log has "app limit: reached, blocked until midnight".
+
+- [ ] **The shared apps close on the shared time.**
+  - **Do:** use app B for 15 minutes.
+  - **Expect:** app B shows "Limit reached". The shared bar is full and says "Blocked until midnight."
+
+- [ ] **A pass opens everything in the limit.**
+  - **Do:** with app A blocked (and app B open or blocked), tap **Use a limit pass** on the card and hold.
+  - **Expect:** app A (and app B, if blocked) open for the pass length, then both close again.
+
+- [ ] **Edits.**
+  - **Do:** 1. Edit the limit and lower app A's time. Save. 2. Edit again and raise it, or tap the **×** to make it share again, or give app B its own time. Save.
+  - **Expect:** 1. Applies at once; if app A has already used more than its new time, it closes. 2. Each shows **"Starts tomorrow"**, and the card says "Your change starts tomorrow."
+
+- [ ] **An app in a limited category.**
+  - **Do:** make a limit with a whole category (for example Social) and one app from that category, and give that app its own time.
+  - **Expect:** when the category's shared time runs out, the category closes but that app stays open until its own time is up. Note: the app's use still counts toward the category's shared time (iOS can't leave one app out of a category's count).

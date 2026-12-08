@@ -1,4 +1,5 @@
 import FamilyControls
+import ManagedSettings
 import SwiftUI
 
 /// Add or edit a daily limit: name, apps, the daily limit, the usual time (for "time saved") and the pass length.
@@ -9,6 +10,7 @@ struct LimitEditor: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isLocked) private var isLocked
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var draft: DailyLimit
     @State private var picking = false
     @State private var confirmingRemove = false
@@ -32,8 +34,12 @@ struct LimitEditor: View {
                     AllowedAppsCard(title: "Never limited", note: Self.allowedNote,
                                     selection: Binding(get: { draft.allowed ?? FamilyActivitySelection() },
                                                        set: { draft.allowed = $0 }))
-                    stepperCard(title: "Daily limit", value: $draft.limitMinutes, range: DailyLimit.limitRange,
-                                note: "After this much use today, the apps close until midnight.")
+                    if !draft.selection.applicationTokens.isEmpty { perAppCard }
+                    stepperCard(title: draft.ownLimits.isEmpty ? "Daily limit" : "Shared daily limit",
+                                value: $draft.limitMinutes, range: DailyLimit.limitRange,
+                                note: draft.ownLimits.isEmpty
+                                    ? "After this much use today, the apps close until midnight."
+                                    : "For the apps without their own time, together. After this much use today, they close until midnight.")
                     stepperCard(title: "Usual time", value: $draft.usualMinutes, range: DailyLimit.usualRange,
                                 note: "About how long you spend on these apps a day now. Time saved is counted from it.")
                     passCard
@@ -148,6 +154,72 @@ struct LimitEditor: View {
                 .font(.tFootnote).foregroundStyle(Color.inkTertiary).fixedSize(horizontal: false, vertical: true)
         }
         .card(padding: 20)
+    }
+
+    /// Each chosen app: shares the daily limit, or has its own time.
+    private var perAppCard: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text("Time per app").font(.tHeadline).foregroundStyle(Color.ink)
+            ForEach(Array(draft.selection.applicationTokens), id: \.self) { token in
+                appRow(token)
+                    .padding(.vertical, Space.xxs)
+            }
+            Text("An app with its own time is counted on its own and closes when its time is up. The rest share the daily limit.")
+                .font(.tFootnote)
+                .foregroundStyle(Color.inkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .card(padding: 20)
+    }
+
+    private func appRow(_ token: ApplicationToken) -> some View {
+        let own = draft.ownLimits.first { $0.token == token }
+        return (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xxs))
+                                             : AnyLayout(HStackLayout(spacing: Space.xs))) {
+            Label(token).labelStyle(.titleAndIcon).font(.tSubhead).foregroundStyle(Color.ink).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let own {
+                HStack(spacing: Space.xs) {
+                    Stepper(value: minutes(for: own.id), in: DailyLimit.limitRange, step: DailyLimit.step) {
+                        Text(LimitText.minutes(own.minutes)).font(.tSubhead.monospacedDigit()).foregroundStyle(Color.ink)
+                    }
+                    .fixedSize()
+                    .accessibilityValue(LimitText.minutes(own.minutes))
+                    Button {
+                        draft.appLimits = draft.ownLimits.filter { $0.token != token }
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 20)).foregroundStyle(Color.inkTertiary)
+                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Share the daily limit")
+                }
+            } else {
+                HStack(spacing: Space.xs) {
+                    Text("Shared").font(.tFootnote).foregroundStyle(Color.inkTertiary)
+                    Button {
+                        draft.appLimits = draft.ownLimits + [AppLimit(token: token, minutes: draft.limitMinutes)]
+                    } label: {
+                        Text("Set time").font(.tSubhead).foregroundStyle(Color.ink)
+                            .padding(.horizontal, Space.sm)
+                            .frame(minHeight: 36)
+                            .background(Color.surface2, in: Capsule(style: .continuous))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func minutes(for id: UUID) -> Binding<Int> {
+        Binding(get: { draft.ownLimits.first { $0.id == id }?.minutes ?? draft.limitMinutes },
+                set: { value in
+                    var own = draft.ownLimits
+                    if let index = own.firstIndex(where: { $0.id == id }) { own[index].minutes = value }
+                    draft.appLimits = own
+                })
     }
 
     private var removeButton: some View {

@@ -84,7 +84,7 @@ struct LimitEngine {
         let limits = store.dailyLimits
         let records = limits.map { limit in
             LimitDayRecord(day: day.start, limitID: limit.id, usedMinutes: day.used[limit.id] ?? 0,
-                           blocked: day.blocks[limit.id] != nil, usualMinutes: limit.usualMinutes,
+                           blocked: ([limit.id] + limit.ownLimits.map(\.id)).contains { day.blocks[$0] != nil }, usualMinutes: limit.usualMinutes,
                            saved: day.saved[limit.id] ?? 0, bypassAttempts: day.bypassAttempts[limit.id] ?? 0)
         }
         // A year is plenty for Insights.
@@ -131,6 +131,11 @@ struct LimitEngine {
             limits[index] = limit
             store.dailyLimits = limits
             if let used = store.limitDay?.used[limit.id], used >= limit.limitMinutes { block(limit.id) }
+            for app in limit.ownLimits {
+                if let used = store.limitDay?.used[app.id], used >= app.minutes, store.limitDay?.blocks[app.id] == nil {
+                    block(app.id)
+                }
+            }
             return .now
         }
         // Name and usual time aren't about strictness, so they show at once.
@@ -173,17 +178,28 @@ struct LimitEngine {
 
     // MARK: Usage
 
-    /// The monitor heard that a limit's apps reached `minutes` today. At the limit, they are shielded until midnight.
-    /// Returns the log line.
+    /// The monitor heard that a limit's shared apps, or one app with its own time (`id` is then the app limit's),
+    /// reached `minutes` today. At its limit, it is shielded until midnight. Returns the log line.
     @discardableResult
     func reach(_ id: UUID, minutes: Int) -> String {
         var day = today()
-        guard let limit = store.dailyLimits.first(where: { $0.id == id }) else { return "limit: unknown \(id)" }
+        let limits = store.dailyLimits
+        let cap: Int
+        let what: String
+        if let limit = limits.first(where: { $0.id == id }) {
+            cap = limit.limitMinutes
+            what = "limit"
+        } else if let app = limits.lazy.compactMap({ $0.appLimit(id) }).first {
+            cap = app.minutes
+            what = "app limit"
+        } else {
+            return "limit: unknown \(id)"
+        }
         day.used[id] = max(day.used[id] ?? 0, minutes)
         store.limitDay = day
-        guard minutes >= limit.limitMinutes else { return "limit: \(minutes) min used" }
+        guard minutes >= cap else { return "\(what): \(minutes) min used" }
         if day.blocks[id] == nil { block(id) }
-        return "limit: reached, blocked until midnight"
+        return "\(what): reached, blocked until midnight"
     }
 
     private func block(_ id: UUID) {
@@ -200,9 +216,18 @@ struct LimitEngine {
         let day = store.limitDay
         let open = store.limitPass?.limitID
         var plan: ShieldPlan?
-        for limit in store.dailyLimits where day?.blocks[limit.id] != nil && limit.id != open {
-            let next = ShieldPlan(blocking: limit.selection, allowing: store.allowed(for: limit))
-            plan = plan.map { $0.merged(with: next) } ?? next
+        func add(_ next: ShieldPlan) { plan = plan.map { $0.merged(with: next) } ?? next }
+        for limit in store.dailyLimits where limit.id != open {
+            let allowed = store.allowed(for: limit)
+            if day?.blocks[limit.id] != nil {
+                // Apps with their own time stay open inside a blocked category until their own time is up.
+                var exceptions = allowed
+                exceptions.applicationTokens.formUnion(limit.ownLimits.map(\.token))
+                add(ShieldPlan(blocking: limit.sharedSelection, allowing: exceptions))
+            }
+            for app in limit.ownLimits where day?.blocks[app.id] != nil {
+                add(ShieldPlan(blocking: .only(app.token), allowing: allowed))
+            }
         }
         if let plan, !plan.isEmpty { shields.apply(plan) } else { shields.clear() }
     }
@@ -225,7 +250,14 @@ struct LimitEngine {
         Array(Set(store.limitPassUses + vault.uses()))
     }
 
-    func isBlocked(_ id: UUID) -> Bool { store.limitDay?.blocks[id] != nil }
+    /// Whether anything is blocked today under the limit (or app limit) with this id: for a limit, its shared apps
+    /// or any app with its own time.
+    func isBlocked(_ id: UUID) -> Bool {
+        guard let blocks = store.limitDay?.blocks else { return false }
+        if blocks[id] != nil { return true }
+        guard let limit = store.dailyLimits.first(where: { $0.id == id }) else { return false }
+        return limit.ownLimits.contains { blocks[$0.id] != nil }
+    }
 
     /// Opens a blocked limit's apps for its pass length. The relock is scheduled first, so a scheduling failure
     /// spends nothing; the Keychain is written before the App Group, as for emergency passes.
@@ -299,7 +331,11 @@ struct LimitEngine {
     func blockingLimit(application: ApplicationToken?, category: ActivityCategoryToken?) -> DailyLimit? {
         let day = store.limitDay
         return store.dailyLimits.first { limit in
-            guard day?.blocks[limit.id] != nil, store.limitPass?.limitID != limit.id else { return false }
+            guard store.limitPass?.limitID != limit.id else { return false }
+            if let application, let own = limit.ownLimits.first(where: { $0.token == application }) {
+                return day?.blocks[own.id] != nil
+            }
+            guard day?.blocks[limit.id] != nil else { return false }
             if let application, limit.selection.applicationTokens.contains(application) { return true }
             if let category, limit.selection.categoryTokens.contains(category) { return true }
             return false

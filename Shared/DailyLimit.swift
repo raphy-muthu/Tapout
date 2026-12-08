@@ -1,5 +1,6 @@
 import FamilyControls
 import Foundation
+import ManagedSettings
 
 /// A daily time limit on a set of apps. When the apps have been used for `limitMinutes` today, they are shielded
 /// until midnight. Daily limits have their own passes (`LimitPasses`), apart from the lock's emergency passes.
@@ -22,10 +23,14 @@ struct DailyLimit: Codable, Equatable, Identifiable {
     /// Apps this limit never counts or closes. nil for limits saved before limits had their own list
     /// (see `SharedStore.allowed(for:)`).
     var allowed: FamilyActivitySelection?
+    /// Apps with their own daily time. They leave the shared pool: they are counted and closed on their own, and
+    /// `limitMinutes` covers the rest. Only single apps can have one (iOS can't list a category's apps).
+    /// nil or empty: every app shares `limitMinutes`.
+    var appLimits: [AppLimit]?
 
     init(id: UUID = UUID(), name: String, selection: FamilyActivitySelection = FamilyActivitySelection(),
          limitMinutes: Int = 15, usualMinutes: Int = 30, passMinutes: Int = 10,
-         allowed: FamilyActivitySelection? = nil) {
+         allowed: FamilyActivitySelection? = nil, appLimits: [AppLimit]? = nil) {
         self.id = id
         self.name = name
         self.selection = selection
@@ -33,6 +38,24 @@ struct DailyLimit: Codable, Equatable, Identifiable {
         self.usualMinutes = usualMinutes
         self.passMinutes = passMinutes
         self.allowed = allowed
+        self.appLimits = appLimits
+    }
+
+    /// The apps with their own time, kept to apps still chosen.
+    var ownLimits: [AppLimit] {
+        (appLimits ?? []).filter { selection.applicationTokens.contains($0.token) }
+    }
+
+    /// The apps and categories that share `limitMinutes`: everything chosen except apps with their own time.
+    var sharedSelection: FamilyActivitySelection {
+        var shared = selection
+        shared.applicationTokens.subtract(ownLimits.map(\.token))
+        return shared
+    }
+
+    /// The app limit with this id, if this limit has it.
+    func appLimit(_ id: UUID) -> AppLimit? {
+        ownLimits.first { $0.id == id }
     }
 
     /// Whether anything is chosen.
@@ -46,6 +69,11 @@ struct DailyLimit: Codable, Equatable, Identifiable {
         limit.limitMinutes = Self.snap(limitMinutes, to: Self.limitRange)
         limit.usualMinutes = Self.snap(usualMinutes, to: Self.usualRange)
         limit.passMinutes = Self.passLengths.contains(passMinutes) ? passMinutes : 10
+        var seen = Set<ApplicationToken>()
+        let own = ownLimits.filter { seen.insert($0.token).inserted }.map { app in
+            AppLimit(id: app.id, token: app.token, minutes: Self.snap(app.minutes, to: Self.limitRange))
+        }
+        limit.appLimits = own.isEmpty ? nil : own
         return limit
     }
 
@@ -65,6 +93,14 @@ struct DailyLimit: Codable, Equatable, Identifiable {
             && new.selection.categoryTokens.isSuperset(of: old.selection.categoryTokens)
             && new.selection.webDomainTokens.isSuperset(of: old.selection.webDomainTokens)
             && isSubset(new.allowed, of: old.allowed)
+            && appLimitsAreStricter(new.ownLimits, than: old.ownLimits)
+    }
+
+    /// The same apps have their own time, each with no more of it. An app gaining or losing its own time changes
+    /// which budget it uses, which can give more time, so that waits too.
+    private static func appLimitsAreStricter(_ new: [AppLimit], than old: [AppLimit]) -> Bool {
+        guard Set(new.map(\.token)) == Set(old.map(\.token)) else { return false }
+        return new.allSatisfy { app in old.first { $0.token == app.token }.map { app.minutes <= $0.minutes } ?? false }
     }
 
     private static func isSubset(_ new: FamilyActivitySelection?, of old: FamilyActivitySelection?) -> Bool {
@@ -72,6 +108,20 @@ struct DailyLimit: Codable, Equatable, Identifiable {
         return new.applicationTokens.isSubset(of: old.applicationTokens)
             && new.categoryTokens.isSubset(of: old.categoryTokens)
             && new.webDomainTokens.isSubset(of: old.webDomainTokens)
+    }
+}
+
+/// One app's own daily time inside a limit. Its `id` names its usage events and keys its use and block in `LimitDay`,
+/// beside the limits' own ids.
+struct AppLimit: Codable, Equatable, Hashable, Identifiable {
+    let id: UUID
+    let token: ApplicationToken
+    var minutes: Int
+
+    init(id: UUID = UUID(), token: ApplicationToken, minutes: Int) {
+        self.id = id
+        self.token = token
+        self.minutes = minutes
     }
 }
 

@@ -69,7 +69,14 @@ final class LimitsModel {
     }
 
     func usedMinutes(_ id: UUID) -> Int { today?.used[id] ?? 0 }
-    func isBlocked(_ id: UUID) -> Bool { today?.blocks[id] != nil }
+    /// Whether the shared apps (for a limit's id) or one app with its own time (for an app limit's id) are blocked.
+    func blockedOnItsOwn(_ id: UUID) -> Bool { today?.blocks[id] != nil }
+
+    /// Whether anything in the limit is blocked: its shared apps or any app with its own time. A pass opens it all.
+    func isBlocked(_ id: UUID) -> Bool {
+        if blockedOnItsOwn(id) { return true }
+        return limits.first { $0.id == id }?.ownLimits.contains { blockedOnItsOwn($0.id) } ?? false
+    }
     func pendingChange(_ id: UUID) -> LimitChange? { changes.last { $0.limitID == id } }
 
     /// Spends a limit pass for `id`. Returns whether one was spent.

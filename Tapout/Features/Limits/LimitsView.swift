@@ -79,8 +79,11 @@ private struct LimitCard: View {
 
     var body: some View {
         let used = limits.usedMinutes(limit.id)
-        let blocked = limits.isBlocked(limit.id)
+        let blocked = limits.blockedOnItsOwn(limit.id)
+        let anyBlocked = limits.isBlocked(limit.id)
         let open = limits.openPass?.limitID == limit.id
+        let hasShared = !limit.sharedSelection.applicationTokens.isEmpty || !limit.sharedSelection.categoryTokens.isEmpty
+            || !limit.sharedSelection.webDomainTokens.isEmpty
         VStack(alignment: .leading, spacing: Space.sm) {
             HStack(alignment: .firstTextBaseline) {
                 Text(limit.name).font(.tHeadline).foregroundStyle(Color.ink)
@@ -91,19 +94,27 @@ private struct LimitCard: View {
                     .frame(minHeight: 44)
             }
             Text(LimitText.apps(limit)).font(.tSubhead).foregroundStyle(Color.inkSecondary)
-            ProgressView(value: Double(min(used, limit.limitMinutes)), total: Double(limit.limitMinutes))
-                .tint(blocked ? Color.ember : Color.slate)
-                .accessibilityLabel("\(used) of \(limit.limitMinutes) minutes used today")
-            Text(status(used: used, blocked: blocked, open: open))
-                .font(.tSubhead)
-                .foregroundStyle(blocked ? Color.emberInk : Color.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if hasShared {
+                ProgressView(value: Double(min(used, limit.limitMinutes)), total: Double(limit.limitMinutes))
+                    .tint(blocked ? Color.ember : Color.slate)
+                    .accessibilityLabel("\(used) of \(limit.limitMinutes) minutes used today")
+                Text(status(used: used, blocked: blocked, open: open))
+                    .font(.tSubhead)
+                    .foregroundStyle(blocked ? Color.emberInk : Color.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if open, let until = limits.openPass?.until {
+                Text("Open until \(until.formatted(date: .omitted, time: .shortened)).")
+                    .font(.tSubhead).foregroundStyle(Color.inkSecondary)
+            }
+            ForEach(limit.ownLimits) { app in
+                appRow(app, open: open)
+            }
             if let change = limits.pendingChange(limit.id) {
                 Text(change.replacement == nil ? "Removed from tomorrow." : "Your change starts tomorrow.")
                     .font(.tFootnote)
                     .foregroundStyle(Color.inkTertiary)
             }
-            if blocked && !open && limits.passesLeft > 0 && !isLocked {
+            if anyBlocked && !open && limits.passesLeft > 0 && !isLocked {
                 Button("Use a limit pass (\(limits.passesLeft) left)", action: onUsePass)
                     .font(.tSubhead.weight(.semibold))
                     .foregroundStyle(Color.emberInk)
@@ -111,6 +122,26 @@ private struct LimitCard: View {
             }
         }
         .card(padding: 20)
+    }
+
+    /// One app with its own time: its use today against its own minutes.
+    private func appRow(_ app: AppLimit, open: Bool) -> some View {
+        let used = limits.usedMinutes(app.id)
+        let blocked = limits.blockedOnItsOwn(app.id) && !open
+        return VStack(alignment: .leading, spacing: Space.xxs) {
+            HStack(spacing: Space.xs) {
+                Label(app.token).labelStyle(.titleAndIcon).font(.tSubhead).foregroundStyle(Color.ink).lineLimit(1)
+                Spacer(minLength: Space.xs)
+                Text(blocked ? "Blocked" : "\(min(used, app.minutes)) of \(LimitText.minutes(app.minutes))")
+                    .font(.tSubhead.monospacedDigit())
+                    .foregroundStyle(blocked ? Color.emberInk : Color.inkSecondary)
+            }
+            ProgressView(value: Double(min(used, app.minutes)), total: Double(app.minutes))
+                .tint(blocked ? Color.ember : Color.slate)
+        }
+        .padding(.top, Space.xxs)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(blocked ? "Blocked until midnight" : "\(used) of \(app.minutes) minutes used today")
     }
 
     private func status(used: Int, blocked: Bool, open: Bool) -> String {
@@ -132,7 +163,9 @@ enum LimitText {
         if apps > 0 { parts.append("\(apps) \(apps == 1 ? "app" : "apps")") }
         if categories > 0 { parts.append("\(categories) \(categories == 1 ? "category" : "categories")") }
         if sites > 0 { parts.append("\(sites) \(sites == 1 ? "site" : "sites")") }
-        return parts.isEmpty ? "No apps yet" : parts.joined(separator: ", ")
+        guard !parts.isEmpty else { return "No apps yet" }
+        let own = limit.ownLimits.count
+        return parts.joined(separator: ", ") + (own > 0 ? " · \(own) with \(own == 1 ? "its" : "their") own time" : "")
     }
 
     /// "15 min", "1 h", "1 h 30 min".

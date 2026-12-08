@@ -36,17 +36,25 @@ enum LimitPlan {
         return (id, minutes)
     }
 
-    /// Every limit's events, with each limit's allowed apps taken out. Pass resolved limits
-    /// (`SharedStore.resolved`). A limit with nothing left to count has none.
+    /// Every limit's events, with each limit's allowed apps taken out: the shared pool's under the limit's id, and
+    /// each app with its own time under that app limit's id. Pass resolved limits (`SharedStore.resolved`).
+    /// Anything with nothing left to count has none. An app with its own time still counts toward the shared pool
+    /// when one of the limit's categories holds it: usage events can't leave an app out of a category.
     static func events(for limits: [DailyLimit]) -> [DeviceActivityEvent.Name: DeviceActivityEvent] {
         var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
-        for limit in limits {
-            let plan = ShieldPlan(blocking: limit.selection, allowing: limit.allowed ?? FamilyActivitySelection())
-            guard !plan.isEmpty else { continue }
-            for minutes in steps(for: limit.limitMinutes) {
-                events[eventName(limitID: limit.id, minutes: minutes)] = DeviceActivityEvent(
+        func add(_ id: UUID, _ plan: ShieldPlan, _ limitMinutes: Int) {
+            guard !plan.isEmpty else { return }
+            for minutes in steps(for: limitMinutes) {
+                events[eventName(limitID: id, minutes: minutes)] = DeviceActivityEvent(
                     applications: plan.applications, categories: plan.categories, webDomains: plan.webDomains,
                     threshold: DateComponents(hour: minutes / 60, minute: minutes % 60))
+            }
+        }
+        for limit in limits {
+            let allowed = limit.allowed ?? FamilyActivitySelection()
+            add(limit.id, ShieldPlan(blocking: limit.sharedSelection, allowing: allowed), limit.limitMinutes)
+            for app in limit.ownLimits {
+                add(app.id, ShieldPlan(blocking: .only(app.token), allowing: allowed), app.minutes)
             }
         }
         return events
