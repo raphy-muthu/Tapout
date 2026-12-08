@@ -3,6 +3,23 @@ import SwiftUI
 /// Hold for 10 seconds to spend one of five lifetime passes, per design/screens/EmergencyPass.dc.html.
 /// Letting go resets the hold.
 struct EmergencyPassView: View {
+    /// What differs between the lock's emergency pass and a daily limit's pass.
+    struct Copy {
+        let title: String
+        let total: Int
+        let refill: String
+        let openMinutes: Int
+
+        static let emergency = Copy(title: "Emergency pass", total: SharedStore.totalPasses, refill: "Passes never refill.",
+                                    openMinutes: Int(LockEngine.emergencyDuration / 60))
+
+        static func limit(_ limit: DailyLimit) -> Copy {
+            Copy(title: "Limit pass", total: LimitPasses.perWeek, refill: "Passes refill on Monday.",
+                 openMinutes: limit.passMinutes)
+        }
+    }
+
+    let copy: Copy
     /// Returns whether a pass was actually spent.
     let onUse: () -> Bool
 
@@ -23,8 +40,9 @@ struct EmergencyPassView: View {
     /// Resets on its own when the touch ends or is cancelled by the system.
     @GestureState private var isPressed = false
 
-    init(passesLeft: Int, onUse: @escaping () -> Bool) {
+    init(passesLeft: Int, copy: Copy = .emergency, onUse: @escaping () -> Bool) {
         _passesAtOpen = State(initialValue: passesLeft)
+        self.copy = copy
         self.onUse = onUse
     }
 
@@ -45,7 +63,7 @@ struct EmergencyPassView: View {
                     Text(passesAtOpen > 0 ? countdown.title : "No passes left.")
                         .font(.tTitle)
                         .foregroundStyle(Color.ink)
-                    Text("Apps open for \(Int(LockEngine.emergencyDuration / 60)) min, then relock.")
+                    Text("Apps open for \(copy.openMinutes) min, then relock.")
                         .font(.tSubhead)
                         .foregroundStyle(Color.inkSecondary)
                 }
@@ -74,7 +92,7 @@ struct EmergencyPassView: View {
             // The title wraps beside the close button rather than being centred and truncated.
             HStack(spacing: Space.sm) {
                 CircleIconButton(systemImage: "xmark", label: "Close") { dismiss() }
-                Text("Emergency pass").font(.tHeadline).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
+                Text(copy.title).font(.tHeadline).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,7 +100,7 @@ struct EmergencyPassView: View {
             HStack {
                 CircleIconButton(systemImage: "xmark", label: "Close") { dismiss() }
                 Spacer()
-                Text("Emergency pass").font(.tHeadline).foregroundStyle(Color.ink)
+                Text(copy.title).font(.tHeadline).foregroundStyle(Color.ink)
                 Spacer()
                 Color.clear.frame(width: 44, height: 44)
             }
@@ -91,12 +109,12 @@ struct EmergencyPassView: View {
 
     private var pips: some View {
         VStack(spacing: Space.sm) {
-            PassPips(left: passesShown, width: 40, height: 12)
+            PassPips(left: passesShown, total: copy.total, width: copy.total > 5 ? 28 : 40, height: 12)
             // The count scales with the sentence at accessibility sizes instead of staying 15pt.
             (Text("\(passesShown)")
                 .font(typeSize.isAccessibilitySize ? .tSubhead.weight(.semibold) : .system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.ink)
-                + Text(" of \(SharedStore.totalPasses) left. Passes never refill.").foregroundStyle(Color.inkSecondary))
+                + Text(" of \(copy.total) left. \(copy.refill)").foregroundStyle(Color.inkSecondary))
                 .font(.tSubhead)
                 .multilineTextAlignment(typeSize.isAccessibilitySize ? .center : .leading)
                 .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)

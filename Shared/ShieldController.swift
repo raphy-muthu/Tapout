@@ -13,7 +13,12 @@ extension ManagedSettingsStore.Name {
 
 /// Shields through Screen Time. Settings persist across launches and restarts until cleared.
 struct ShieldController: Shielding {
-    private let store = ManagedSettingsStore(named: .tapout)
+    private let store: ManagedSettingsStore
+
+    /// `.tapout` for the lock, `.limits` for daily limits.
+    init(name: ManagedSettingsStore.Name = .tapout) {
+        store = ManagedSettingsStore(named: name)
+    }
 
     /// An empty plan changes nothing: shields only go on from the unlocked (cleared) state or stay as they are,
     /// so a mode list that couldn't be read never takes the shields off a running lock.

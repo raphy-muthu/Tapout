@@ -13,6 +13,8 @@ final class TapoutMonitor: DeviceActivityMonitor {
 
     override func intervalDidStart(for activity: DeviceActivityName) {
         super.intervalDidStart(for: activity)
+        if activity == LimitPlan.activity { return limitsDayStarted() }
+        if activity == LimitPlan.relockActivity { return }
         let store = SharedStore.appGroup()
         let now = Date()
         guard let modeID = ModeActivity.modeID(of: activity) else {
@@ -32,6 +34,8 @@ final class TapoutMonitor: DeviceActivityMonitor {
 
     override func intervalWillEndWarning(for activity: DeviceActivityName) {
         super.intervalWillEndWarning(for: activity)
+        if activity == LimitPlan.relockActivity { return endLimitPass(callback: "intervalWillEndWarning") }
+        if activity == LimitPlan.activity { return }
         if activity == TimerPlan.activity { return endTimer(callback: "intervalWillEndWarning") }
         relock(activity, callback: "intervalWillEndWarning")
     }
@@ -39,12 +43,18 @@ final class TapoutMonitor: DeviceActivityMonitor {
     /// The shielded apps were used for a pass's length: whatever the clock says, the pass is over.
     override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         super.eventDidReachThreshold(event, activity: activity)
+        if activity == LimitPlan.activity, let step = LimitPlan.parse(event) {
+            return limitReached(step.limitID, minutes: step.minutes)
+        }
         guard event == RelockPlan.usageEvent else { return }
         relock(activity, callback: "eventDidReachThreshold")
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
+        if activity == LimitPlan.relockActivity { return endLimitPass(callback: "intervalDidEnd") }
+        // 23:59: the day's counting ends; the new day starts at 00:00.
+        if activity == LimitPlan.activity { return }
         if ModeActivity.modeID(of: activity) != nil {
             // Schedules never unlock: the end of a window changes nothing.
             log("Schedule window ended: \(activity.rawValue)", SharedStore.appGroup(), Date())
@@ -52,6 +62,41 @@ final class TapoutMonitor: DeviceActivityMonitor {
         }
         if activity == TimerPlan.activity { return endTimer(callback: "intervalDidEnd") }
         relock(activity, callback: "intervalDidEnd")
+    }
+
+    // MARK: Daily limits
+
+    /// Midnight: a new day lifts yesterday's blocks (unless the clock was moved forward), applies edits waiting for
+    /// today, and restarts the schedule if those changed the limits.
+    private func limitsDayStarted() {
+        let store = SharedStore.appGroup()
+        let engine = LimitEngine.extensionLive(store: store)
+        let rolled = engine.rollIfNeeded()
+        engine.applyShields()
+        log("limits: \(rolled ? "new day" : "day kept (clock moved?)")", store, Date())
+        if let line = engine.registerIfChanged(LimitScheduler()) { log(line, store, Date()) }
+    }
+
+    private func limitReached(_ id: UUID, minutes: Int) {
+        let store = SharedStore.appGroup()
+        let line = LimitEngine.extensionLive(store: store).reach(id, minutes: minutes)
+        log(line, store, Date())
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// A limit pass's relock time. A callback that came early because the clock moved is booked again at the real end.
+    private func endLimitPass(callback: String) {
+        let store = SharedStore.appGroup()
+        let now = Date()
+        let engine = LimitEngine.extensionLive(store: store)
+        if engine.relockIfDue(early: EmergencyRelock.earlyTolerance) {
+            log("\(callback): limit pass over, limit shields back", store, now)
+        } else if let pass = store.limitPass,
+                  let target = ClockRearm.target(wallEnd: pass.until, realRemaining: engine.passRealRemaining(), now: now) {
+            rearm(RelockScheduler(activity: LimitPlan.relockActivity), "limit pass", target: target, store: store, now: now)
+        } else {
+            log("\(callback): no limit pass to end", store, now)
+        }
     }
 
     /// What this process sees of Screen Time access; the rule in `ScheduledLock.accessApproved` decides.

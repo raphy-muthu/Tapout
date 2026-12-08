@@ -5,21 +5,56 @@ import UIKit
 /// The block screen from design/screens/Block.dc.html: the app's own sealed ember orb (pre-rendered,
 /// see ShieldOrbArt; the glass one with the Lab's Living glass switch), "Sealed" and "Tap a tag to open this app.", dark only. iOS shows a button whatever
 /// the design says, so it is an ember Close. The system font is the only one a shield can use.
+/// A daily limit's apps get "Limit reached" instead, unless the lock also shields them (the lock wins, D10).
 final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     override func configuration(shielding application: Application) -> ShieldConfiguration {
-        SealedShield.configuration
+        LimitShield.configuration(application: application.token, category: nil) ?? SealedShield.configuration
     }
 
     override func configuration(shielding application: Application, in category: ActivityCategory) -> ShieldConfiguration {
-        SealedShield.configuration
+        LimitShield.configuration(application: application.token, category: category.token) ?? SealedShield.configuration
     }
 
     override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {
-        SealedShield.configuration
+        LimitShield.configuration(webDomain: webDomain.token) ?? SealedShield.configuration
     }
 
     override func configuration(shielding webDomain: WebDomain, in category: ActivityCategory) -> ShieldConfiguration {
-        SealedShield.configuration
+        LimitShield.configuration(webDomain: webDomain.token) ?? SealedShield.configuration
+    }
+}
+
+/// "Limit reached": the limit's name, when it opens again, Close, and a limit pass while any are left.
+enum LimitShield {
+    static func configuration(application: ApplicationToken?, category: ActivityCategoryToken?) -> ShieldConfiguration? {
+        let store = SharedStore.appGroup()
+        guard !LimitShieldRules.lockCovers(application: application, category: category, store: store) else { return nil }
+        let engine = LimitEngine.extensionLive(store: store)
+        return engine.blockingLimit(application: application, category: category).map { make($0, engine: engine) }
+    }
+
+    static func configuration(webDomain: WebDomainToken?) -> ShieldConfiguration? {
+        let store = SharedStore.appGroup()
+        guard store.session == .unlocked else { return nil }
+        let engine = LimitEngine.extensionLive(store: store)
+        return engine.blockingLimit(webDomain: webDomain).map { make($0, engine: engine) }
+    }
+
+    private static func make(_ limit: DailyLimit, engine: LimitEngine) -> ShieldConfiguration {
+        let left = engine.passesLeft()
+        return ShieldConfiguration(
+            backgroundBlurStyle: nil,
+            backgroundColor: SealedShield.color("bg"),
+            icon: SealedShield.icon,
+            title: ShieldConfiguration.Label(text: "Limit reached", color: SealedShield.color("ink")),
+            subtitle: ShieldConfiguration.Label(text: "\(limit.name) opens again at midnight.",
+                                                color: SealedShield.color("ink-secondary")),
+            primaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: SealedShield.color("on-ember")),
+            primaryButtonBackgroundColor: SealedShield.color("ember"),
+            secondaryButtonLabel: left > 0
+                ? ShieldConfiguration.Label(text: "Use a limit pass (\(left) left)", color: SealedShield.color("ink-secondary"))
+                : nil
+        )
     }
 }
 
@@ -38,7 +73,7 @@ enum SealedShield {
     }
 
     /// The app's glass orb, pre-rendered (see ShieldOrbArt). The drawn fallback only shows if the asset is missing.
-    private static var icon: UIImage {
+    static var icon: UIImage {
         let name = LivingGlassMirror.shieldImageName(glass: LivingGlassMirror.isOn())
         return UIImage(named: name, in: .main, compatibleWith: dark)?.withRenderingMode(.alwaysOriginal) ?? fallbackOrb
     }
@@ -63,7 +98,7 @@ enum SealedShield {
     private static let dark = UITraitCollection(userInterfaceStyle: .dark)
 
     /// A design-system colour from this extension's asset catalog, always in its dark appearance.
-    private static func color(_ name: String) -> UIColor {
+    static func color(_ name: String) -> UIColor {
         (UIColor(named: name, in: .main, compatibleWith: dark) ?? .gray).resolvedColor(with: dark)
     }
 }

@@ -4,6 +4,8 @@ import SwiftUI
 /// gated tiles show progress until there is enough data, and nothing counts misses.
 struct InsightsView: View {
     let model: AppModel
+    var limits: LimitsModel? = nil
+    var videoCheck: VideoCheckModel? = nil
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
@@ -81,6 +83,12 @@ struct InsightsView: View {
                     WeekBars(days: days).padding(.top, Space.xl)
                 }
                 tiles(now: now, calendar: calendar).padding(.top, Space.lg)
+                if let limits, !limits.limits.isEmpty || !limits.stats.isEmpty {
+                    LimitsInsightsCard(stats: limits.stats).padding(.top, Space.lg)
+                }
+                if let videoCheck, videoCheck.settings.isOn || !videoCheck.stats.isEmpty {
+                    VideoCheckInsightsCard(stats: videoCheck.stats).padding(.top, Space.lg)
+                }
             }
             .padding(.horizontal, Space.lg)
             .padding(.top, Space.xs)

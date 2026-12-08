@@ -184,6 +184,79 @@ final class SharedStore {
         set { write(newValue, .passAnchor) }
     }
 
+    // MARK: Daily limits
+
+    var dailyLimits: [DailyLimit] {
+        get { read(.dailyLimits, absent: [], corrupt: []) }
+        set { write(newValue, .dailyLimits) }
+    }
+
+    /// Edits that loosen a limit, waiting for their day.
+    var limitChanges: [LimitChange] {
+        get { read(.limitChanges, absent: [], corrupt: []) }
+        set { write(newValue, .limitChanges) }
+    }
+
+    var limitDay: LimitDay? {
+        get { read(.limitDay, absent: nil, corrupt: nil) }
+        set { write(newValue, .limitDay) }
+    }
+
+    var limitHistory: [LimitDayRecord] {
+        get { read(.limitHistory, absent: [], corrupt: []) }
+        set { write(newValue, .limitHistory) }
+    }
+
+    var limitPass: LimitPass? {
+        get { read(.limitPass, absent: nil, corrupt: nil) }
+        set { write(newValue, .limitPass) }
+    }
+
+    /// Limit passes spent. Damaged reads as a full week spent, so damage never refills passes.
+    var limitPassUses: [LimitPassUse] {
+        get {
+            let full = (0..<LimitPasses.perWeek).map { LimitPassUse(date: Date() - Double($0), anchor: nil) }
+            return read(.limitPassUses, absent: [], corrupt: full)
+        }
+        set { write(newValue, .limitPassUses) }
+    }
+
+    /// The limit whose "Use a limit pass" button was tapped on the shield, and when; Tapout opens its pass screen.
+    var limitPassRequest: LimitPassRequest? {
+        get { read(.limitPassRequest, absent: nil, corrupt: nil) }
+        set { write(newValue, .limitPassRequest) }
+    }
+
+    /// The limits the schedule was last registered with, so it is only restarted when they change.
+    var registeredLimits: [DailyLimit]? {
+        get { read(.registeredLimits, absent: nil, corrupt: nil) }
+        set { write(newValue, .registeredLimits) }
+    }
+
+    // MARK: Video Check
+
+    var videoCheck: VideoCheckSettings {
+        get { read(.videoCheck, absent: VideoCheckSettings(), corrupt: VideoCheckSettings()) }
+        set { write(newValue, .videoCheck) }
+    }
+
+    /// Apps the owner said yes to, by app.
+    var videoCheckFree: [String: VideoCheckFree] {
+        get { read(.videoCheckFree, absent: [:], corrupt: [:]) }
+        set { write(newValue, .videoCheckFree) }
+    }
+
+    var videoCheckEvents: [VideoCheckEvent] {
+        get { read(.videoCheckEvents, absent: [], corrupt: []) }
+        set { write(newValue, .videoCheckEvents) }
+    }
+
+    /// When each app's Shortcuts automation last ran, so setup can show which ones work.
+    var videoCheckSeen: [String: Date] {
+        get { read(.videoCheckSeen, absent: [:], corrupt: [:]) }
+        set { write(newValue, .videoCheckSeen) }
+    }
+
     var log: [LogEntry] {
         #if DEBUG
         read(.log, absent: [], corrupt: [])
@@ -214,6 +287,9 @@ final class SharedStore {
         case currentIntention, interests, seenMilestones
         case lastUnlockAt, scheduleSavedAt, registeredSchedules, screenTimeApproved
         case timerLock, finishedTimer, finishedTimerHandover, lastClosedTimerStart, passAnchor
+        case dailyLimits, limitChanges, limitDay, limitHistory, limitPass, limitPassUses, limitPassRequest
+        case registeredLimits
+        case videoCheck, videoCheckFree, videoCheckEvents, videoCheckSeen
     }
 
     /// `absent` when nothing was ever stored. `corrupt` when data is there but won't decode;

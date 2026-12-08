@@ -18,7 +18,7 @@ final class LockEngine {
     }
 
     /// An emergency pass opens apps for five minutes.
-    static let emergencyDuration: TimeInterval = 5 * 60
+    nonisolated static let emergencyDuration: TimeInterval = 5 * 60
 
     private(set) var session: LockSession = .unlocked
     private(set) var passesLeft = SharedStore.totalPasses

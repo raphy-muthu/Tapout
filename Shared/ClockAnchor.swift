@@ -7,7 +7,7 @@ import Foundation
 /// compared, and callers fall back to the wall clock.
 ///
 /// Uses the system boot time APIs for elapsed time only (privacy reason 35F9.1).
-struct ClockAnchor: Codable, Equatable, Sendable {
+struct ClockAnchor: Codable, Equatable, Hashable, Sendable {
     /// This boot's identifier (`kern.bootsessionuuid`).
     let boot: String
     /// Seconds on `CLOCK_MONOTONIC` since boot, sleep included.

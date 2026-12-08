@@ -25,6 +25,7 @@ targets:
     dependencies:
       - target: TapoutMonitor
       - target: TapoutShield
+      - target: TapoutShieldAction
       - target: TapoutWidgets
     info:
       path: Tapout/Info.plist
@@ -114,8 +115,8 @@ targets:
     sources:
       - path: TapoutShield
       - path: Tapout/DesignSystem/Colors.xcassets
-      # The one shared file the shield needs: whether the Lab's Living glass switch is on.
-      - path: Shared/LivingGlassMirror.swift
+      # The look switch, and the store and rules that tell a daily limit's "Limit reached" from "Sealed".
+      - path: Shared
     info:
       path: TapoutShield/Info.plist
       properties:
@@ -134,6 +135,31 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.raphymuthu.tapout.shield
+        TARGETED_DEVICE_FAMILY: "1"
+  TapoutShieldAction:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: TapoutShieldAction
+      - path: Shared
+    info:
+      path: TapoutShieldAction/Info.plist
+      properties:
+        CFBundleDisplayName: Tapout Shield Action
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldActionExtension
+    entitlements:
+      path: TapoutShieldAction/TapoutShieldAction.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.raphymuthu.tapout
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.raphymuthu.tapout.shieldaction
         TARGETED_DEVICE_FAMILY: "1"
   TapoutWidgets:
     type: app-extension

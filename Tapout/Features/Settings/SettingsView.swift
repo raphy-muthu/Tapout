@@ -6,6 +6,10 @@ struct SettingsView: View {
     let model: AppModel
     let passesLeft: Int
     let onOpenTab: (AppTab) -> Void
+    var limitCount = 0
+    var onOpenLimits: () -> Void = {}
+    var videoCheckOn = false
+    var onOpenVideoCheck: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isLocked) private var isLocked
@@ -85,6 +89,8 @@ struct SettingsView: View {
             SettingsRow(title: "Places", value: "\(model.places.count)") { onOpenTab(.places) }
             SettingsRow(title: "Modes", value: "\(model.modes.count)") { onOpenTab(.modes) }
             SettingsRow(title: "Always allowed", value: Copy.count(allowedCount, "app", "apps")) { pickingAllowed = true }
+            SettingsRow(title: "Daily limits", value: "\(limitCount)") { onOpenLimits() }
+            SettingsRow(title: "Video Check", value: videoCheckOn ? "On" : "Off") { onOpenVideoCheck() }
         }
         .disabled(isLocked)
         .padding(.horizontal, 20)

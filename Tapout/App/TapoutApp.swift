@@ -11,10 +11,11 @@ struct TapoutApp: App {
     @State private var model = AppModel.live()
     @State private var engine = LockEngine.live()
     #endif
+    @State private var limits = LimitsModel.live()
 
     var body: some Scene {
         WindowGroup {
-            RootView(engine: engine, model: model)
+            RootView(engine: engine, model: model, limits: limits)
         }
     }
 }

@@ -5,6 +5,8 @@ import WidgetKit
 /// Screens pushed over the tabs. The tab bar belongs to the root, so pushed screens cover it.
 enum Route: Hashable {
     case settings
+    case limits
+    case videoCheck
 }
 
 /// Full-screen moments over everything.
@@ -14,6 +16,8 @@ enum Cover: Identifiable {
     case milestone(Milestone)
     /// A timer lock ended; carries its length, and the mode whose scheduled lock took over, if any.
     case timerDone(TimeInterval, handedOverTo: String?)
+    /// A daily limit's pass: hold to open its apps for the limit's pass length.
+    case limitPass(DailyLimit)
 
     var id: String {
         switch self {
@@ -21,6 +25,7 @@ enum Cover: Identifiable {
         case .emergencyPass: "emergencyPass"
         case .milestone(let milestone): "milestone-\(milestone.rawValue)"
         case .timerDone: "timerDone"
+        case .limitPass(let limit): "limitPass-\(limit.id)"
         }
     }
 }
@@ -29,6 +34,9 @@ enum Cover: Identifiable {
 struct RootView: View {
     @State private var engine: LockEngine
     @State private var model: AppModel
+    @State private var limits: LimitsModel
+    /// Shortcuts' Video Check action hands its app to this model; its check shows full screen.
+    @State private var videoCheck = VideoCheckModel.shared
     @State private var tab = AppTab.home
     @State private var path: [Route] = []
     @State private var showingLockMoment = false
@@ -63,9 +71,10 @@ struct RootView: View {
     /// The Lab's switch (always off in Release): glass controls and the living background.
     @LivingGlassFlag private var livingGlass
 
-    init(engine: LockEngine, model: AppModel) {
+    init(engine: LockEngine, model: AppModel, limits: LimitsModel = .preview()) {
         _engine = State(initialValue: engine)
         _model = State(initialValue: model)
+        _limits = State(initialValue: limits)
     }
 
     /// The page color, and with the switch on the breathing glow: full behind Home, softer behind the other tabs.
@@ -97,7 +106,13 @@ struct RootView: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .settings:
-                    SettingsView(model: model, passesLeft: engine.passesLeft, onOpenTab: open)
+                    SettingsView(model: model, passesLeft: engine.passesLeft, onOpenTab: open,
+                                 limitCount: limits.limits.count, onOpenLimits: { path.append(.limits) },
+                                 videoCheckOn: videoCheck.settings.isOn, onOpenVideoCheck: { path.append(.videoCheck) })
+                case .limits:
+                    LimitsView(limits: limits) { limit in cover = .limitPass(limit) }
+                case .videoCheck:
+                    VideoCheckSetupView(model: videoCheck)
                 }
             }
         }
@@ -127,6 +142,10 @@ struct RootView: View {
             case .milestone(let milestone):
                 MilestoneView(milestone: milestone,
                               subtitle: milestone.subtitle(totalLocked: model.totalLocked, interests: model.interests))
+            case .limitPass(let limit):
+                EmergencyPassView(passesLeft: limits.passesLeft, copy: .limit(limit)) {
+                    limits.usePass(for: limit.id)
+                }
             case .timerDone(let duration, let handedOverTo):
                 TimerDoneView(duration: duration, handedOverTo: handedOverTo) {}
             }
@@ -165,6 +184,15 @@ struct RootView: View {
             Color.clear.fullScreenCover(isPresented: Binding(get: { !hasOnboarded }, set: { _ in })) {
                 OnboardingView(model: model) { hasOnboarded = true }
                     .environment(\.glassControls, livingGlass)
+            }
+        }
+        // Video Check, started by a Shortcuts automation: its own host, so it never fights another cover.
+        .background {
+            Color.clear.fullScreenCover(isPresented: Binding(get: { videoCheck.showing != nil },
+                                                             set: { if !$0 { videoCheck.showing = nil } })) {
+                if let decision = videoCheck.showing {
+                    VideoCheckView(model: videoCheck, decision: decision)
+                }
             }
         }
         // Its own host too, for the same reason. It needs onboarding done, so the two never overlap.
@@ -216,8 +244,11 @@ struct RootView: View {
                 closeFinishedTimer(heard: false)
                 model.reconcile(with: engine.session)
                 model.syncSchedules()
+                limits.sync()
+                videoCheck.reload()
                 checkScreenTime()
                 refreshSurfaces()
+                showRequestedLimitPass()
             }
         }
         .environment(\.lockMomentLink, reduceMotion ? nil
@@ -239,7 +270,9 @@ struct RootView: View {
             closeFinishedTimer(heard: false)
             model.reconcile(with: engine.session)
             model.syncSchedules()
+            limits.sync()
             checkScreenTime()
+            showRequestedLimitPass()
             // Schedules made before notifications were asked for still lock while Tapout is closed.
             // Its own task, so the clock doesn't wait for the owner to answer the prompt.
             if hasOnboarded, model.hasRunnableSchedule, !Self.isDemo { Task { await NoticePermission.request() } }
@@ -278,7 +311,7 @@ struct RootView: View {
             PlacesView(model: model)
                 .environment(\.glassControls, livingGlass)
         case .insights:
-            InsightsView(model: model)
+            InsightsView(model: model, limits: limits, videoCheck: videoCheck)
                 .environment(\.glassControls, livingGlass)
         }
     }
@@ -497,6 +530,13 @@ struct RootView: View {
             if relocked { LivingFeedback.lock() }
             // The timer ran out while Tapout was open.
             if engine.timerJustFinished != nil { closeFinishedTimer(heard: true) }
+            limits.tick()
         }
+    }
+
+    /// The owner tapped "Use a limit pass" on a limit's shield and then the notification: open that pass screen.
+    private func showRequestedLimitPass() {
+        guard cover == nil, !screenTimeNeeded, engine.session == .unlocked, let limit = limits.requestedPass() else { return }
+        cover = .limitPass(limit)
     }
 }
