@@ -45,7 +45,7 @@ struct ScheduleRegistrar<Center: ActivityCentering>: ScheduleRegistering {
         var registered = store.registeredSchedules.filter { wanted.contains(DeviceActivityName($0.key)) }
         let dropped = ModeActivity.runnableCount(in: modes) - plan.count
         if dropped > 0 {
-            lines.append("\(dropped) scheduled \(dropped == 1 ? "mode" : "modes") left out: at most \(ModeActivity.limit) can run")
+            lines.append("\(dropped) scheduled \(dropped == 1 ? "time" : "times") left out: at most \(ModeActivity.limit) can run")
         }
         for entry in plan {
             let key = entry.name.rawValue

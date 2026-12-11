@@ -25,6 +25,11 @@ enum ScheduleNotice {
         (mode.name, "Timer done. Locked until you tap a tag.")
     }
 
+    /// A daily limit is close. An app with its own time can't be named: its token is opaque.
+    static func limitNear(_ limit: DailyLimit, ownApp: Bool) -> (title: String, body: String) {
+        (limit.name, ownApp ? "5 minutes left for one of your apps." : "5 minutes left today.")
+    }
+
     /// "45 min", "1 h" or "1 h 30 min". `TimeFormat` lives in the app target, not `Shared`.
     private static func length(_ duration: TimeInterval) -> String {
         let minutes = max(0, Int((duration / 60).rounded()))

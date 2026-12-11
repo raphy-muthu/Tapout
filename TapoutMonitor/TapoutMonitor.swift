@@ -79,8 +79,13 @@ final class TapoutMonitor: DeviceActivityMonitor {
 
     private func limitReached(_ id: UUID, minutes: Int) {
         let store = SharedStore.appGroup()
-        let line = LimitEngine.extensionLive(store: store).reach(id, minutes: minutes)
+        let engine = LimitEngine.extensionLive(store: store)
+        let line = engine.reach(id, minutes: minutes)
         log(line, store, Date())
+        if let notice = engine.warning(id, minutes: minutes) {
+            LocalNotifier().post(title: notice.title, body: notice.body)
+            log("limit warning sent", store, Date())
+        }
         WidgetCenter.shared.reloadAllTimelines()
     }
 

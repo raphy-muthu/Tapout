@@ -10,9 +10,7 @@ struct ModeEditor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.glassControls) private var glass
     @State private var draft: Mode
-    @State private var days: Set<Int>
-    @State private var start: Date
-    @State private var end: Date
+    @State private var times: [LockTime]
     @State private var picking = false
     @State private var confirmingDelete = false
 
@@ -22,9 +20,7 @@ struct ModeEditor: View {
         // A mode saved before modes had their own list starts from the starter list.
         if mode.allowed == nil { mode.allowed = model.alwaysAllowed }
         _draft = State(initialValue: mode)
-        _days = State(initialValue: mode.schedule?.days ?? [])
-        _start = State(initialValue: ClockMinutes.date(mode.schedule?.start ?? 9 * 60))
-        _end = State(initialValue: ClockMinutes.date(mode.schedule?.end ?? 17 * 60))
+        _times = State(initialValue: mode.schedules.map(LockTime.init))
     }
 
     var body: some View {
@@ -152,54 +148,77 @@ struct ModeEditor: View {
         .card(padding: 0)
     }
 
+    /// Any number of times, each with its own start, end and days.
     private var whenCard: some View {
         VStack(alignment: .leading, spacing: Space.md) {
-            // At accessibility sizes the two times stack under the title; side by side they're wider than the screen.
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("When").font(.tHeadline).foregroundStyle(Color.ink)
-                    if days.isEmpty {
-                        Text("Manual").font(.numberSmall).foregroundStyle(Color.inkSecondary)
-                    } else {
-                        DatePicker("Starts", selection: $start, displayedComponents: .hourAndMinute).labelsHidden()
-                        DatePicker("Ends", selection: $end, displayedComponents: .hourAndMinute).labelsHidden()
-                    }
-                }
-            } else {
-                HStack {
-                    Text("When").font(.tHeadline).foregroundStyle(Color.ink)
-                    Spacer()
-                    if days.isEmpty {
-                        Text("Manual").font(.numberSmall).foregroundStyle(Color.inkSecondary)
-                    } else {
-                        DatePicker("Starts", selection: $start, displayedComponents: .hourAndMinute).labelsHidden()
-                        Text("–").foregroundStyle(Color.inkSecondary)
-                        DatePicker("Ends", selection: $end, displayedComponents: .hourAndMinute).labelsHidden()
-                    }
-                }
-                .frame(minHeight: 44)
+            HStack {
+                Text("When").font(.tHeadline).foregroundStyle(Color.ink)
+                Spacer()
+                if times.isEmpty { Text("Manual").font(.numberSmall).foregroundStyle(Color.inkSecondary) }
             }
-            DayChips(days: $days)
+            ForEach($times) { $time in
+                timeRow($time)
+                Rectangle().fill(Color.surface2).frame(height: 1).accessibilityHidden(true)
+            }
+            Button(action: addTime) {
+                Label(times.isEmpty ? "Set a time" : "Add another time", systemImage: "plus")
+                    .font(.tSubhead)
+                    .foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             Text(whenFootnote)
                 .font(.tFootnote)
                 .foregroundStyle(footnoteInk)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 20)
         .padding(.horizontal, Space.lg)
         .card(padding: 0)
     }
 
+    private func timeRow(_ time: Binding<LockTime>) -> some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: Space.xs) {
+                // At accessibility sizes the two times stack; side by side they're wider than the screen.
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                                              : AnyLayout(HStackLayout(spacing: Space.xs))) {
+                    DatePicker("Starts", selection: time.start, displayedComponents: .hourAndMinute).labelsHidden()
+                    if !typeSize.isAccessibilitySize { Text("–").foregroundStyle(Color.inkSecondary).accessibilityHidden(true) }
+                    DatePicker("Ends", selection: time.end, displayedComponents: .hourAndMinute).labelsHidden()
+                }
+                Spacer(minLength: 0)
+                Button {
+                    times.removeAll { $0.id == time.wrappedValue.id }
+                } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 20)).foregroundStyle(Color.inkTertiary)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove this time")
+            }
+            DayChips(days: time.days)
+        }
+    }
+
+    private func addTime() {
+        Haptics.select()
+        times.append(LockTime(ModeSchedule(days: ModeSchedule.weekdays, start: 9 * 60, end: 17 * 60)))
+    }
+
     private var whenFootnote: String {
-        if days.isEmpty { return "Pick days to lock on a schedule." }
-        if schedule?.isRunnable == false { return "At least \(ModeSchedule.minimumDuration) minutes." }
-        if !fitsScheduleLimit { return "Up to \(ModeActivity.limit) modes can lock on a schedule." }
+        if times.isEmpty { return "Set a time to lock on a schedule." }
+        if times.contains(where: \.days.isEmpty) { return "Pick days for each time, or remove it." }
+        if !schedules.allSatisfy(\.isRunnable) { return "Each time needs at least \(ModeSchedule.minimumDuration) minutes." }
+        if !fitsScheduleLimit { return "Up to \(ModeActivity.limit) times can lock on a schedule, across all modes." }
         return "Locks at the start. Stays locked until you tap a tag."
     }
 
     /// A schedule past DeviceActivity's limit would be saved but never lock, so it can't be saved.
     private var fitsScheduleLimit: Bool {
         var mode = draft
-        mode.schedule = schedule
+        mode.schedules = schedules
         return ModeActivity.fits(mode, in: model.modes)
     }
 
@@ -250,23 +269,39 @@ struct ModeEditor: View {
         model.modes.first { $0.id == draft.id }?.name ?? draft.name
     }
 
-    private var schedule: ModeSchedule? {
-        ModeSchedule.make(days: days, start: ClockMinutes.minutes(of: start), end: ClockMinutes.minutes(of: end))
-    }
+    private var schedules: [ModeSchedule] { times.map(\.schedule) }
 
     private var canSave: Bool {
         let named = !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return !isLocked && named && (schedule?.isRunnable ?? true) && fitsScheduleLimit
+        return !isLocked && named && schedules.allSatisfy { $0.isRunnable && !$0.days.isEmpty } && fitsScheduleLimit
     }
 
     private func save() {
         guard !isLocked else { return }
         var mode = draft
-        mode.schedule = schedule
+        mode.schedules = schedules
         model.save(mode)
-        if mode.schedule != nil { Task { await NoticePermission.request() } }
+        if !mode.schedules.isEmpty { Task { await NoticePermission.request() } }
         Haptics.select()
         dismiss()
+    }
+}
+
+/// One time being edited. The pickers work on dates, a schedule on minutes.
+private struct LockTime: Identifiable {
+    let id = UUID()
+    var days: Set<Int>
+    var start: Date
+    var end: Date
+
+    init(_ schedule: ModeSchedule) {
+        days = schedule.days
+        start = ClockMinutes.date(schedule.start)
+        end = ClockMinutes.date(schedule.end)
+    }
+
+    var schedule: ModeSchedule {
+        ModeSchedule(days: days, start: ClockMinutes.minutes(of: start), end: ClockMinutes.minutes(of: end))
     }
 }
 

@@ -25,22 +25,25 @@ extension ModeSchedule {
     }
 }
 
-/// The DeviceActivity side of mode schedules: one daily activity per scheduled mode. The monitor
+/// The DeviceActivity side of mode schedules: one daily activity per scheduled time of each mode. The monitor
 /// checks the weekday itself, because one activity per weekday would soon pass DeviceActivity's limit.
 enum ModeActivity {
     static let prefix = "tapout.mode."
     /// DeviceActivity throws `excessiveActivities` past 20 activities; four slots stay free: the emergency relock,
-    /// the timer lock, daily limits and the limit pass relock (16 modes + 4 = 20).
+    /// the timer lock, daily limits and the limit pass relock (16 times + 4 = 20).
     static let limit = 16
 
-    static func name(for modeID: UUID) -> DeviceActivityName {
-        DeviceActivityName(prefix + modeID.uuidString)
+    /// A mode's first time is its id alone, as before modes could have more; the rest add ".1", ".2" and so on.
+    static func name(for modeID: UUID, time: Int = 0) -> DeviceActivityName {
+        DeviceActivityName(prefix + modeID.uuidString + (time == 0 ? "" : ".\(time)"))
     }
 
     /// The mode behind an activity, or nil for anything else (the emergency relock, the timer).
     static func modeID(of activity: DeviceActivityName) -> UUID? {
         guard activity.rawValue.hasPrefix(prefix) else { return nil }
-        return UUID(uuidString: String(activity.rawValue.dropFirst(prefix.count)))
+        let parts = activity.rawValue.dropFirst(prefix.count).split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 1 || (parts.count == 2 && Int(parts[1]) != nil) else { return nil }
+        return UUID(uuidString: String(parts[0]))
     }
 
     /// Repeats every day from the mode's start to its end, past midnight when the end is earlier.
@@ -53,13 +56,15 @@ enum ModeActivity {
     }
 
     private static func wanted(_ modes: [Mode]) -> [(name: DeviceActivityName, schedule: ModeSchedule)] {
-        modes.compactMap { mode in
-            guard let schedule = mode.schedule, schedule.isRunnable, !schedule.days.isEmpty else { return nil }
-            return (name(for: mode.id), schedule)
+        modes.flatMap { mode in
+            mode.schedules.enumerated().compactMap { index, schedule in
+                guard schedule.isRunnable, !schedule.days.isEmpty else { return nil }
+                return (name(for: mode.id, time: index), schedule)
+            }
         }
     }
 
-    /// How many modes have a schedule that could run, before the `limit` cut.
+    /// How many scheduled times could run, before the `limit` cut.
     static func runnableCount(in modes: [Mode]) -> Int { wanted(modes).count }
 
     /// Whether saving `mode` (new, or replacing the stored one with its id) keeps the runnable schedules within

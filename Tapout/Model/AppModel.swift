@@ -123,7 +123,7 @@ final class AppModel {
         guard !isLockedInStore else { return }
         var mode = mode
         mode.name = Self.cleaned(mode.name, fallback: "Mode")
-        let previous = store.modes.first { $0.id == mode.id }?.schedule
+        let previous = store.modes.first { $0.id == mode.id }?.schedules ?? []
         var all = store.modes
         if let index = all.firstIndex(where: { $0.id == mode.id }) {
             all[index] = mode
@@ -131,7 +131,7 @@ final class AppModel {
             all.append(mode)
         }
         // Stamp first: a monitor callback between the two writes must not see the new schedule unstamped.
-        if previous != mode.schedule { stampSchedule(of: mode.id) }
+        if previous != mode.schedules { stampSchedule(of: mode.id) }
         store.modes = all
         syncSchedules()
         reload()
@@ -509,7 +509,7 @@ final class AppModel {
     ) {
         var mode = activeMode
         mode.selection = selection
-        mode.schedule = schedule
+        mode.schedules = schedule.map { [$0] } ?? []
         mode.allowed = alwaysAllowed
         save(mode)
         store.alwaysAllowed = alwaysAllowed

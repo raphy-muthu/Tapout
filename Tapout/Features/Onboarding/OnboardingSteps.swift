@@ -169,8 +169,7 @@ struct AppsStep: View {
 
 /// Step 4 (new): when the first mode locks by itself.
 struct FocusTimeStep: View {
-    @Binding var window: FocusWindow?
-    @Binding var days: Set<Int>
+    @Binding var draft: OnboardingDraft
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -184,47 +183,71 @@ struct FocusTimeStep: View {
             }
             VStack(spacing: 0) {
                 ForEach(FocusWindow.allCases) { option in
-                    row(option)
-                    if option != FocusWindow.allCases.last {
-                        Rectangle().fill(Color.surface2).frame(height: 1)
+                    row(option.title, isOn: !draft.usesCustomTime && draft.window == option) {
+                        draft.usesCustomTime = false
+                        draft.window = option
+                    } detail: {
+                        range(option)
                     }
+                    Rectangle().fill(Color.surface2).frame(height: 1)
                 }
+                row("Custom", isOn: draft.usesCustomTime) { draft.usesCustomTime = true } detail: { EmptyView() }
+                if draft.usesCustomTime { customTimes }
             }
             .card(padding: Space.md)
-            DayChips(days: $days)
+            DayChips(days: $draft.days)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func row(_ option: FocusWindow) -> some View {
+    private var customTimes: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            DatePicker("Starts", selection: clock($draft.customStart), displayedComponents: .hourAndMinute)
+            DatePicker("Ends", selection: clock($draft.customEnd), displayedComponents: .hourAndMinute)
+            if draft.customTimeTooShort {
+                Text("At least \(ModeSchedule.minimumDuration) minutes.").font(.tFootnote).foregroundStyle(Color.inkSecondary)
+            }
+        }
+        .font(.tSubhead)
+        .foregroundStyle(Color.ink)
+        .padding(.bottom, Space.xs)
+    }
+
+    /// The pickers work on dates, the draft on minutes after midnight.
+    private func clock(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding(get: { ClockMinutes.date(minutes.wrappedValue) }, set: { minutes.wrappedValue = ClockMinutes.minutes(of: $0) })
+    }
+
+    private func row(_ title: String, isOn: Bool, choose: @escaping () -> Void,
+                     @ViewBuilder detail: () -> some View) -> some View {
         Button {
             Haptics.select()
-            window = option
+            choose()
         } label: {
             HStack(spacing: Space.sm) {
                 // At accessibility sizes the range goes under the title, so neither word breaks mid-word.
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: Space.xxs) {
-                        Text(option.title).font(.tHeadline).foregroundStyle(Color.ink)
+                        Text(title).font(.tHeadline).foregroundStyle(Color.ink)
                             .lineLimit(1).minimumScaleFactor(0.7) // "Afternoons" must not break mid-word
-                        range(option)
+                        detail()
                     }
                     .padding(.vertical, Space.sm)
                     Spacer(minLength: 0)
                 } else {
-                    Text(option.title).font(.tHeadline).foregroundStyle(Color.ink)
+                    Text(title).font(.tHeadline).foregroundStyle(Color.ink)
                     Spacer()
-                    range(option)
+                    detail()
                 }
-                Image(systemName: window == option ? "checkmark.circle.fill" : "circle")
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22))
-                    .foregroundStyle(window == option ? Color.slateInk : Color.inkTertiary)
+                    .foregroundStyle(isOn ? Color.slateInk : Color.inkTertiary)
             }
             .frame(minHeight: 56)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(window == option ? .isSelected : [])
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func range(_ option: FocusWindow) -> some View {
@@ -330,11 +353,11 @@ private extension View {
 }
 
 #Preview("Focus time · dark") {
-    FocusTimeStep(window: .constant(.afternoons), days: .constant(ModeSchedule.weekdays)).stepPreview(.dark)
+    FocusTimeStep(draft: .constant(OnboardingDraft(window: .afternoons))).stepPreview(.dark)
 }
 
 #Preview("Focus time · light") {
-    FocusTimeStep(window: .constant(.afternoons), days: .constant(ModeSchedule.weekdays)).stepPreview(.light)
+    FocusTimeStep(draft: .constant(OnboardingDraft(window: .afternoons))).stepPreview(.light)
 }
 
 #Preview("Interests · dark") { InterestsStep(interests: .constant([.sports, .movies])).stepPreview(.dark) }

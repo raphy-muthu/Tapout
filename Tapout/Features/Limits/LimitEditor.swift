@@ -38,8 +38,8 @@ struct LimitEditor: View {
                     stepperCard(title: draft.ownLimits.isEmpty ? "Daily limit" : "Shared daily limit",
                                 value: $draft.limitMinutes, range: DailyLimit.limitRange,
                                 note: draft.ownLimits.isEmpty
-                                    ? "After this much use today, the apps close until midnight."
-                                    : "For the apps without their own time, together. After this much use today, they close until midnight.")
+                                    ? "After this much use today, the apps close until midnight. You get a warning 5 minutes before."
+                                    : "For the apps without their own time, together. After this much use today, they close until midnight. You get a warning 5 minutes before.")
                     stepperCard(title: "Usual time", value: $draft.usualMinutes, range: DailyLimit.usualRange,
                                 note: "About how long you spend on these apps a day now. Time saved is counted from it.")
                     passCard
@@ -239,6 +239,8 @@ struct LimitEditor: View {
         var limit = draft
         limit.name = limit.name.trimmingCharacters(in: .whitespacesAndNewlines)
         Haptics.select()
+        // For the "5 minutes left" warning.
+        Task { await NoticePermission.request() }
         if limits.save(limit) == .tomorrow {
             savedForTomorrow = true
         } else {

@@ -15,7 +15,7 @@ enum ModeText {
 
     /// "6 apps · weekdays", "2 apps · manual".
     static func subtitle(_ mode: Mode) -> String {
-        "\(apps(mode)) · \(mode.schedule.map { ScheduleFormat.days($0.days) } ?? "manual")"
+        "\(apps(mode)) · \(ScheduleFormat.days(mode.scheduledDays))"
     }
 
     /// Unlock place names in pairing order, shortened for a tile.

@@ -34,11 +34,21 @@ struct OnboardingDraft {
     var selection = FamilyActivitySelection()
     var alwaysAllowed = FamilyActivitySelection()
     var window: FocusWindow?
+    /// The owner's own times, instead of one of the windows. Minutes after midnight.
+    var usesCustomTime = false
+    var customStart = 9 * 60
+    var customEnd = 17 * 60
     var days: Set<Int> = ModeSchedule.weekdays
     var interests: Set<Interest> = []
 
-    /// nil without a window or days; the starter mode then stays manual.
+    /// The chosen custom time is too short to lock, so the step can't go on.
+    var customTimeTooShort: Bool {
+        usesCustomTime && !ModeSchedule(days: days, start: customStart, end: customEnd).isRunnable
+    }
+
+    /// nil without a time or days; the starter mode then stays manual.
     var schedule: ModeSchedule? {
+        if usesCustomTime { return ModeSchedule.make(days: days, start: customStart, end: customEnd) }
         guard let window, !days.isEmpty else { return nil }
         return ModeSchedule(days: days, start: window.start, end: window.end)
     }

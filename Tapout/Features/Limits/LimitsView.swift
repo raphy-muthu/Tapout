@@ -1,3 +1,4 @@
+import DeviceActivity
 import FamilyControls
 import SwiftUI
 
@@ -20,8 +21,10 @@ struct LimitsView: View {
                 if limits.limits.isEmpty {
                     empty
                 } else {
-                    ForEach(limits.limits) { limit in
-                        LimitCard(limit: limit, limits: limits, onEdit: { editing = limit }, onUsePass: { onUsePass(limit) })
+                    // The slot is the limit's place in the saved list, which the report reads (`LiveUsage`).
+                    ForEach(Array(limits.limits.enumerated()), id: \.element.id) { slot, limit in
+                        LimitCard(limit: limit, slot: slot, limits: limits, onEdit: { editing = limit },
+                                  onUsePass: { onUsePass(limit) })
                     }
                 }
                 PrimaryButton(title: "Add a limit", systemImage: "plus") {
@@ -71,11 +74,23 @@ struct LimitsView: View {
 /// One limit: its name, apps, today's use against the limit, and what happens next.
 private struct LimitCard: View {
     let limit: DailyLimit
+    let slot: Int
     let limits: LimitsModel
     let onEdit: () -> Void
     let onUsePass: () -> Void
 
     @Environment(\.isLocked) private var isLocked
+    /// The report's rows, scaled the way the report scales them, so its frame fits.
+    @ScaledMetric(relativeTo: .subheadline) private var reportRowHeight = LiveUsage.rowHeight
+
+    /// Apple's live count, on an iPhone, for a limit in a report slot. The simulator has no Screen Time data.
+    private var showsLiveUsage: Bool {
+        #if targetEnvironment(simulator)
+        false
+        #else
+        slot < LiveUsage.slots
+        #endif
+    }
 
     var body: some View {
         let used = limits.usedMinutes(limit.id)
@@ -94,7 +109,21 @@ private struct LimitCard: View {
                     .frame(minHeight: 44)
             }
             Text(LimitText.apps(limit)).font(.tSubhead).foregroundStyle(Color.inkSecondary)
-            if hasShared {
+            if showsLiveUsage {
+                let resolved = limits.engine.store.resolved(limit)
+                DeviceActivityReport(DeviceActivityReport.Context(LiveUsage.contextName(slot: slot)),
+                                     filter: LiveUsage.filter(for: resolved))
+                    .frame(height: reportRowHeight * CGFloat(LiveUsage.rowCount(for: resolved)))
+                    // Redraw when the limit is edited or a block or pass changes.
+                    .id(ReportKey(limit: resolved, blocked: anyBlocked, open: open))
+                if open, let until = limits.openPass?.until {
+                    Text("Open until \(until.formatted(date: .omitted, time: .shortened)), then blocked until midnight.")
+                        .font(.tSubhead).foregroundStyle(Color.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if anyBlocked {
+                    Text("Blocked until midnight.").font(.tSubhead).foregroundStyle(Color.emberInk)
+                }
+            } else if hasShared {
                 ProgressView(value: Double(min(used, limit.limitMinutes)), total: Double(limit.limitMinutes))
                     .tint(blocked ? Color.ember : Color.slate)
                     .accessibilityLabel("\(used) of \(limit.limitMinutes) minutes used today")
@@ -106,8 +135,10 @@ private struct LimitCard: View {
                 Text("Open until \(until.formatted(date: .omitted, time: .shortened)).")
                     .font(.tSubhead).foregroundStyle(Color.inkSecondary)
             }
-            ForEach(limit.ownLimits) { app in
-                appRow(app, open: open)
+            if !showsLiveUsage {
+                ForEach(limit.ownLimits) { app in
+                    appRow(app, open: open)
+                }
             }
             if let change = limits.pendingChange(limit.id) {
                 Text(change.replacement == nil ? "Removed from tomorrow." : "Your change starts tomorrow.")
@@ -178,3 +209,18 @@ enum LimitText {
         }
     }
 }
+
+/// What the live report draws from, besides Apple's count: a change remakes it.
+private struct ReportKey: Hashable {
+    /// The limit as saved: `FamilyActivitySelection` isn't Hashable, its encoding is.
+    let limit: Data
+    let blocked: Bool
+    let open: Bool
+
+    init(limit: DailyLimit, blocked: Bool, open: Bool) {
+        self.limit = (try? JSONEncoder().encode(limit)) ?? Data()
+        self.blocked = blocked
+        self.open = open
+    }
+}
+

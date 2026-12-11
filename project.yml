@@ -27,6 +27,7 @@ targets:
       - target: TapoutShield
       - target: TapoutShieldAction
       - target: TapoutWidgets
+      - target: TapoutReport
     info:
       path: Tapout/Info.plist
       properties:
@@ -202,6 +203,34 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.raphymuthu.tapout.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+  TapoutReport:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: TapoutReport
+      - path: Shared
+      - path: Tapout/DesignSystem/Colors.xcassets
+      - path: Tapout/DesignSystem/Color+Tokens.swift
+      - path: Tapout/DesignSystem/FrauncesFace.swift
+      - path: Tapout/DesignSystem/Typography.swift
+    info:
+      path: TapoutReport/Info.plist
+      properties:
+        CFBundleDisplayName: Tapout Report
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivityui.report-extension
+    entitlements:
+      path: TapoutReport/TapoutReport.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.raphymuthu.tapout
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.raphymuthu.tapout.report
         TARGETED_DEVICE_FAMILY: "1"
 schemes:
   Tapout:

@@ -58,9 +58,11 @@ enum ScheduledLock {
         calendar: Calendar
     ) -> (decision: Decision, windowStart: Date?) {
         guard let mode else { return (.skipQuietly("mode not found"), nil) }
-        guard let schedule = mode.schedule,
-              let window = schedule.window(containing: now, calendar: calendar)
-                ?? schedule.window(containing: now + earlyTolerance, calendar: calendar)
+        // With more than one time running, the one that started last: an unlock during an earlier one doesn't hold it off.
+        let windows = mode.schedules.flatMap { schedule in
+            [now, now + earlyTolerance].compactMap { schedule.window(containing: $0, calendar: calendar) }
+        }
+        guard let window = windows.max(by: { $0.start < $1.start })
         else { return (.skipQuietly("not a scheduled day"), nil) }
         let start = window.start
         if !ignoresLock, store.session != .unlocked { return (.skipQuietly("already locked"), start) }

@@ -233,6 +233,12 @@ final class SharedStore {
         set { write(newValue, .registeredLimits) }
     }
 
+    /// `LimitPlan.version` when the schedule was last registered.
+    var registeredLimitPlan: Int {
+        get { read(.registeredLimitPlan, absent: 1, corrupt: 1) }
+        set { write(newValue, .registeredLimitPlan) }
+    }
+
     // MARK: Video Check
 
     var videoCheck: VideoCheckSettings {
@@ -288,7 +294,7 @@ final class SharedStore {
         case lastUnlockAt, scheduleSavedAt, registeredSchedules, screenTimeApproved
         case timerLock, finishedTimer, finishedTimerHandover, lastClosedTimerStart, passAnchor
         case dailyLimits, limitChanges, limitDay, limitHistory, limitPass, limitPassUses, limitPassRequest
-        case registeredLimits
+        case registeredLimits, registeredLimitPlan
         case videoCheck, videoCheckFree, videoCheckEvents, videoCheckSeen
     }
 

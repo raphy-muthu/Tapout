@@ -153,6 +153,9 @@ struct LimitDay: Codable, Equatable {
     var saved: [UUID: Int] = [:]
     /// The owner asked for a limit pass from the "Limit reached" screen.
     var bypassAttempts: [UUID: Int] = [:]
+    /// The limit minutes each "5 minutes left" warning was sent for today, so it is sent once. Optional: days saved
+    /// before warnings existed have none.
+    var warned: [UUID: Int]?
 }
 
 /// One limit's day, kept for Insights.

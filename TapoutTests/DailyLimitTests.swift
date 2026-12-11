@@ -32,8 +32,8 @@ struct DailyLimitRuleTests {
 
     @Test func usageIsReportedEveryFiveMinutesThenEveryFifteen() {
         #expect(LimitPlan.steps(for: 15) == [5, 10, 15])
-        #expect(LimitPlan.steps(for: 12) == [5, 10, 12])
-        #expect(LimitPlan.steps(for: 90) == [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90])
+        #expect(LimitPlan.steps(for: 12) == [5, 7, 10, 12])
+        #expect(LimitPlan.steps(for: 90) == [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 85, 90])
         #expect(LimitPlan.steps(for: 100).last == 100)
     }
 

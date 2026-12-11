@@ -268,7 +268,7 @@ struct RootView: View {
             showRequestedLimitPass()
             // Schedules made before notifications were asked for still lock while Tapout is closed.
             // Its own task, so the clock doesn't wait for the owner to answer the prompt.
-            if hasOnboarded, model.hasRunnableSchedule, !Self.isDemo { Task { await NoticePermission.request() } }
+            if hasOnboarded, model.hasRunnableSchedule || !limits.limits.isEmpty, !Self.isDemo { Task { await NoticePermission.request() } }
             refreshSurfaces()
             await runClock()
         }

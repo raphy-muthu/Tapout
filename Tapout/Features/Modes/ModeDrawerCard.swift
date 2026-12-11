@@ -113,7 +113,7 @@ struct ModeDrawerCard: View {
 
     /// The scheduled days, lit. Smaller than the editor's day chips, because these only show.
     private var days: some View {
-        let scheduled = mode.schedule?.days ?? []
+        let scheduled = mode.scheduledDays
         return HStack(spacing: 0) {
             ForEach(ModeSchedule.displayOrder, id: \.self) { day in
                 let lit = scheduled.contains(day)
@@ -129,7 +129,7 @@ struct ModeDrawerCard: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Locks on")
-        .accessibilityValue(mode.schedule.map { ScheduleFormat.days($0.days) } ?? "no days, manual")
+        .accessibilityValue(mode.schedules.isEmpty ? "no days, manual" : ScheduleFormat.days(mode.scheduledDays))
     }
 
     private var actions: some View {

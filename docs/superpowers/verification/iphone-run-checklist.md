@@ -1058,3 +1058,47 @@ The simulator can't pick apps, so these checks are iPhone only. Use two apps you
 - [ ] **An app in a limited category.**
   - **Do:** make a limit with a whole category (for example Social) and one app from that category, and give that app its own time.
   - **Expect:** when the category's shared time runs out, the category closes but that app stays open until its own time is up. Note: the app's use still counts toward the category's shared time (iOS can't leave one app out of a category's count).
+
+## 25. Live use on the Limits screen (2026-12-08)
+
+The bars on each limit card now come from Apple's own Screen Time count (the new TapoutReport extension), not the 5-minute steps. Blocking still runs on the steps. The simulator has no Screen Time data, so it still shows the step bars. iPhone only.
+
+- [ ] **Signing.** In Xcode, the TapoutReport target shows team HM34P4HC4F, automatic signing, bundle ID com.raphymuthu.tapout.report, with Family Controls and App Groups (group.com.raphymuthu.tapout).
+
+- [ ] **The bar moves by the minute.**
+  - **Do:** make a 30 min limit on one app. Use the app for 3 minutes, then open Limits.
+  - **Expect:** the bar shows about 3 of 30 min (not 0 or 5). Close and reopen Limits after another 2 minutes: about 5.
+
+- [ ] **Shared and own time.**
+  - **Do:** a limit with app A sharing and app B with its own time.
+  - **Expect:** one "Shared" bar and one bar with app B's name and icon. Each counts only its own use.
+
+- [ ] **Blocked and passes.**
+  - **Do:** let a limit run out, then use a limit pass.
+  - **Expect:** at the limit, the bar turns ember and says **Blocked**, with "Blocked until midnight." under it. With the pass open, the bar is not ember and the card says "Open until …".
+
+- [ ] **Size and look.**
+  - **Do:** look at the cards in light and dark mode, with Living glass on and off, and at the largest text size.
+  - **Expect:** the bars fit their cards with nothing cut off and no box of another colour behind them.
+
+- [ ] **Edits.** Edit a limit's minutes (stricter, so it applies now). **Expect:** the bar's "of N min" changes when the sheet closes.
+
+## 26. Limit warning and custom lock times (2026-12-10)
+
+iPhone only. Turn on notifications for Tapout first.
+
+- [ ] **The warning.**
+  - **Do:** make a 10 min limit on one app that you have not used today. Use the app.
+  - **Expect:** at about 5 minutes, a notification with the limit's name says "5 minutes left today." It comes once. The app closes at about 10 minutes.
+
+- [ ] **Use earlier today counts.**
+  - **Do:** use an app for 6 minutes. Then make a 5 min limit on it.
+  - **Expect:** the app closes soon after you save. Before this change, saving a limit started its count again at zero.
+
+- [ ] **Two lock times.**
+  - **Do:** in a mode, set two times today: the first starts in 5 minutes, the second starts 30 minutes later. Save. Wait for the first lock, then unlock with a tag.
+  - **Expect:** it locks again by itself at the second time.
+
+- [ ] **A day that isn't chosen.**
+  - **Do:** set a second time for tomorrow's weekday only.
+  - **Expect:** it doesn't lock at that time today.

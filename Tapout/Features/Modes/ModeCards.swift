@@ -60,7 +60,8 @@ struct ModeStatTiles: View {
 
     var body: some View {
         (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Space.xs)) : AnyLayout(HStackLayout(spacing: Space.xs))) {
-            StatTile(value: mode.schedule.map(ScheduleFormat.short) ?? "Manual", caption: "Schedule", isNumber: mode.schedule != nil)
+            StatTile(value: mode.schedules.count > 1 ? "\(mode.schedules.count) times" : mode.schedule.map(ScheduleFormat.short) ?? "Manual",
+                     caption: "Schedule", isNumber: mode.schedules.count == 1)
             StatTile(value: ModeText.unlockSummary(unlockNames), caption: "Unlocks at", isNumber: false)
             StatTile(value: TimeFormat.short(lockedThisWeek), caption: "This week", isNumber: true)
         }

@@ -39,7 +39,7 @@ struct OnboardingView: View {
                         onPickApps: { pickingApps = true },
                         onPickAllowed: { pickingAllowed = true }
                     )
-                case 4: ScrollsWhenTall { FocusTimeStep(window: $draft.window, days: $draft.days) }
+                case 4: ScrollsWhenTall { FocusTimeStep(draft: $draft) }
                 case 5: ScrollsWhenTall { InterestsStep(interests: $draft.interests) }
                 default: ScrollsWhenTall { PairStep(pairedName: paired ? model.defaultPlace?.name : nil) }
                 }
@@ -116,8 +116,8 @@ struct OnboardingView: View {
             StepDots(step: draft.step, count: OnboardingDraft.stepCount)
             PrimaryButton(title: draft.cta) { Task { await next() } }
                 // The first tag just paired: nothing left to press while the orb seals.
-                .opacity(paired ? 0 : 1)
-                .disabled(paired)
+                .opacity(paired ? 0 : blocksNext ? 0.45 : 1)
+                .disabled(paired || blocksNext)
             if draft.step == 4 || draft.step == OnboardingDraft.stepCount {
                 textButton("Not now", action: skip)
                     .opacity(paired ? 0 : 1)
@@ -129,6 +129,8 @@ struct OnboardingView: View {
             }
         }
     }
+
+    private var blocksNext: Bool { draft.step == 4 && draft.customTimeTooShort }
 
     private func textButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -168,6 +170,7 @@ struct OnboardingView: View {
     private func skip() {
         if draft.step == 4 {
             draft.window = nil
+            draft.usesCustomTime = false
             advance()
         } else {
             finish()

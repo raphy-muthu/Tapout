@@ -10,6 +10,10 @@ enum LimitPlan {
     /// Ends a limit pass. Scheduled like the emergency relock (`RelockScheduler`).
     nonisolated(unsafe) static let relockActivity = DeviceActivityName("tapout.limits.relock")
     static let eventPrefix = "tapout.limit."
+    /// How long before a limit its warning comes. A limit this short has none.
+    static let warningMinutes = 5
+    /// Goes up when `events` changes what it builds, so an update registers limits that haven't changed.
+    static let version = 2
 
     static var schedule: DeviceActivitySchedule {
         DeviceActivitySchedule(intervalStart: DateComponents(hour: 0, minute: 0),
@@ -17,11 +21,12 @@ enum LimitPlan {
     }
 
     /// The minutes at which a limit's use is reported: every 5 minutes for the first hour, every 15 after,
-    /// and always the limit itself, which blocks.
+    /// and always the limit itself, which blocks, and the warning before it.
     static func steps(for limitMinutes: Int) -> [Int] {
         let early = Array(stride(from: DailyLimit.step, through: min(limitMinutes, 60), by: DailyLimit.step))
         let late = limitMinutes > 60 ? Array(stride(from: 75, through: limitMinutes, by: 15)) : []
-        return Array(Set(early + late + [limitMinutes])).sorted()
+        let warning = limitMinutes > warningMinutes ? [limitMinutes - warningMinutes] : []
+        return Array(Set(early + late + warning + [limitMinutes])).sorted()
     }
 
     static func eventName(limitID: UUID, minutes: Int) -> DeviceActivityEvent.Name {
@@ -45,9 +50,19 @@ enum LimitPlan {
         func add(_ id: UUID, _ plan: ShieldPlan, _ limitMinutes: Int) {
             guard !plan.isEmpty else { return }
             for minutes in steps(for: limitMinutes) {
-                events[eventName(limitID: id, minutes: minutes)] = DeviceActivityEvent(
-                    applications: plan.applications, categories: plan.categories, webDomains: plan.webDomains,
-                    threshold: DateComponents(hour: minutes / 60, minute: minutes % 60))
+                let threshold = DateComponents(hour: minutes / 60, minute: minutes % 60)
+                let event: DeviceActivityEvent
+                // From iOS 17.4 use before a (re)start isn't counted unless asked for, so saving any limit would
+                // begin everyone's day again.
+                if #available(iOS 17.4, *) {
+                    event = DeviceActivityEvent(applications: plan.applications, categories: plan.categories,
+                                                webDomains: plan.webDomains, threshold: threshold,
+                                                includesPastActivity: true)
+                } else {
+                    event = DeviceActivityEvent(applications: plan.applications, categories: plan.categories,
+                                                webDomains: plan.webDomains, threshold: threshold)
+                }
+                events[eventName(limitID: id, minutes: minutes)] = event
             }
         }
         for limit in limits {

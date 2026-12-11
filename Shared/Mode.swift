@@ -39,7 +39,10 @@ struct Mode: Codable, Equatable, Identifiable {
     let id: UUID
     var name: String
     var selection: FamilyActivitySelection
+    /// The first time this mode locks by itself.
     var schedule: ModeSchedule?
+    /// Further times, each with its own days. nil for none, and for modes saved before there could be more than one.
+    var moreSchedules: [ModeSchedule]?
     /// Places that can unlock this mode. Empty means any paired place.
     var unlockPlaces: Set<TagUID>
     /// Apps this mode never blocks, in every kind of lock it runs (tag, timer, schedule).
@@ -61,6 +64,18 @@ struct Mode: Codable, Equatable, Identifiable {
         self.unlockPlaces = unlockPlaces
         self.allowed = allowed
     }
+
+    /// Every time this mode locks by itself. Empty means manual.
+    var schedules: [ModeSchedule] {
+        get { (schedule.map { [$0] } ?? []) + (moreSchedules ?? []) }
+        set {
+            schedule = newValue.first
+            moreSchedules = newValue.count > 1 ? Array(newValue.dropFirst()) : nil
+        }
+    }
+
+    /// Every day it locks on.
+    var scheduledDays: Set<Int> { schedules.reduce(into: []) { $0.formUnion($1.days) } }
 
     /// Apps plus categories, for "6 apps" labels.
     var blockedCount: Int {

@@ -167,13 +167,15 @@ struct LimitEngine {
     func registerIfChanged(_ scheduler: any LimitScheduling) -> String? {
         let limits = store.dailyLimits
         // The name, usual time and pass length aren't in the schedule, so a change to only those keeps it.
-        guard store.registeredLimits.map(Self.scheduleShape) != Self.scheduleShape(limits) else {
+        guard store.registeredLimits.map(Self.scheduleShape) != Self.scheduleShape(limits)
+                || (store.registeredLimitPlan != LimitPlan.version && !limits.isEmpty) else {
             if store.registeredLimits != limits { store.registeredLimits = limits }
             return nil
         }
         do {
             if limits.isEmpty { scheduler.stop() } else { try scheduler.register(limits.map(store.resolved)) }
             store.registeredLimits = limits
+            store.registeredLimitPlan = LimitPlan.version
             return "limits: schedule set for \(limits.count)"
         } catch {
             return "limits: schedule failed: \(error)"
@@ -215,6 +217,21 @@ struct LimitEngine {
         guard minutes >= cap else { return "\(what): \(minutes) min used" }
         if day.blocks[id] == nil { block(id) }
         return "\(what): reached, blocked until midnight"
+    }
+
+    /// The words for "5 minutes left", once a day for each limit, when `minutes` of use is that close to the limit.
+    /// nil when it isn't, when the apps are already blocked or on a pass, or when it was said already.
+    func warning(_ id: UUID, minutes: Int) -> (title: String, body: String)? {
+        var day = today()
+        let limits = store.dailyLimits
+        guard let limit = limits.first(where: { $0.id == id || $0.appLimit(id) != nil }) else { return nil }
+        let app = limit.id == id ? nil : limit.appLimit(id)
+        let cap = app?.minutes ?? limit.limitMinutes
+        guard minutes >= cap - LimitPlan.warningMinutes, minutes < cap, minutes > 0,
+              day.blocks[id] == nil, store.limitPass?.limitID != limit.id, day.warned?[id] != cap else { return nil }
+        day.warned = (day.warned ?? [:]).merging([id: cap]) { $1 }
+        store.limitDay = day
+        return ScheduleNotice.limitNear(limit, ownApp: app != nil)
     }
 
     private func block(_ id: UUID) {

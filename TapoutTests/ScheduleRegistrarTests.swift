@@ -41,7 +41,7 @@ struct ScheduleRegistrarTests {
         let problems = ScheduleRegistrar(center: center, store: store).sync(modes)
         #expect(center.started.count == ModeActivity.limit)
         #expect(problems.filter { $0.contains("left out") }.count == 1)
-        #expect(problems.contains { $0.contains("2 scheduled modes left out") })
+        #expect(problems.contains { $0.contains("2 scheduled times left out") })
         #expect(!ScheduleRegistrar(center: FakeActivityCenter(), store: SharedStore.makeTest()).sync(Array(modes.prefix(3))).contains { $0.contains("left out") })
     }
 
