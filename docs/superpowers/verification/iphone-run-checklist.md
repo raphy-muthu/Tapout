@@ -1102,3 +1102,13 @@ iPhone only. Turn on notifications for Tapout first.
 - [ ] **A day that isn't chosen.**
   - **Do:** set a second time for tomorrow's weekday only.
   - **Expect:** it doesn't lock at that time today.
+
+## 27. Unlock in Living glass, and the mode button's words (2026-12-10)
+
+- [ ] **Unlock with Living glass on.**
+  - **Do:** turn on Living glass. Lock with a tag. Tap the orb.
+  - **Expect:** the orb bounces and the tag sheet opens. Scan the tag: Tapout unlocks.
+
+- [ ] **The mode button.**
+  - **Do:** look at the top left of Home, unlocked and then locked.
+  - **Expect:** unlocked, it says "Change mode" above the mode's name. Locked, it shows only the name, because you can't change the mode.

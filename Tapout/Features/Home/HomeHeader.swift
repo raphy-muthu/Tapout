@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The mode pill and the settings button. While unlocked the pill opens a mode picker.
+/// The mode pill and the settings button. While unlocked the pill says "Change mode" and opens a mode picker.
 struct HomeHeader: View {
     let modes: [Mode]
     let activeMode: Mode
@@ -26,7 +26,7 @@ struct HomeHeader: View {
                 } label: {
                     pill
                 }
-                .accessibilityHint("Choose a mode")
+                .accessibilityHint("Opens the list of modes")
             }
 
             Spacer()
@@ -49,7 +49,12 @@ struct HomeHeader: View {
             if showsLockGlyph {
                 Image(systemName: "lock").font(.system(size: 14, weight: .semibold))
             }
-            Text(activeMode.name).font(.tSubhead.weight(.semibold))
+            VStack(alignment: .leading, spacing: 0) {
+                if !isLocked {
+                    Text("Change mode").font(.tCaption).foregroundStyle(Color.inkSecondary)
+                }
+                Text(activeMode.name).font(.tSubhead.weight(.semibold))
+            }
             if !isLocked {
                 Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
             }
@@ -61,6 +66,6 @@ struct HomeHeader: View {
         .frame(minHeight: 44)
         .controlSurface(.surface1, in: Capsule(style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Mode: \(activeMode.name)")
+        .accessibilityLabel(isLocked ? "Mode: \(activeMode.name)" : "Change mode: \(activeMode.name)")
     }
 }

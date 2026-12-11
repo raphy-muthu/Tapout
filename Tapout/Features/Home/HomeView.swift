@@ -15,6 +15,8 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @LivingGlassFlag private var livingGlass
+    /// Taps on the locked orb; each one bounces the glass orb.
+    @State private var orbTaps = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -107,11 +109,15 @@ struct HomeView: View {
         return VStack(spacing: 0) {
             Spacer(minLength: 0)
             VStack(spacing: 20) {
-                Button(action: onScan) {
+                Button {
+                    orbTaps += 1
+                    onScan()
+                } label: {
                     // Smaller at accessibility sizes, so the intention and the pass link fit without truncating.
                     // A timer's ring empties as its time runs out.
                     LivingOrb(tone: .ember, ring: timer?.remainingFraction(at: date) ?? 1,
-                              size: typeSize.isAccessibilitySize ? 120 : 244, ripplesOnAppear: true, warmth: true)
+                              size: typeSize.isAccessibilitySize ? 120 : 244, ripplesOnAppear: true, warmth: true,
+                              buttonTaps: orbTaps)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Scan to unlock")

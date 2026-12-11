@@ -87,6 +87,9 @@ struct LivingOrb: View {
     var changedFrom: OrbTone? = nil
     /// Seconds between ripples the glass orb sends by itself, as while a tag is awaited; nil for none.
     var rippleEvery: TimeInterval? = nil
+    /// For an orb inside a Button: the button's own tap count, which bounces the orb. The orb then has no tap
+    /// gesture of its own, because a gesture in a Button's label takes the tap and the button never fires.
+    var buttonTaps: Int? = nil
 
     @State private var ripples = OrbRipples()
     /// The tone the shader is drawing, 0 slate to 1 ember. Animated in its own transaction (`Motion.tone`),
@@ -104,6 +107,12 @@ struct LivingOrb: View {
     /// Only orbs that show a state change (ripple or warmth) read and write the shared memory.
     private var remembers: Bool { ripplesOnAppear || warmth }
 
+    private func bounce() {
+        taps += 1
+        ripples.add(at: Date.timeIntervalSinceReferenceDate)
+        HapticEngine.shared.play(.scrub)
+    }
+
     var body: some View {
         LivingGlassReader { choice in
             switch choice {
@@ -119,12 +128,10 @@ struct LivingOrb: View {
                                 .animation(Motion.tone, value: tone)
                         }
                     }
-                    // Alongside any Button around the orb, so the locked orb still starts a scan.
-                    .simultaneousGesture(TapGesture().onEnded {
-                        taps += 1
-                        ripples.add(at: Date.timeIntervalSinceReferenceDate)
-                        HapticEngine.shared.play(.scrub)
-                    })
+                    .modifier(OrbTap(isOn: buttonTaps == nil, action: bounce))
+                    .onChange(of: buttonTaps) { old, new in
+                        if old != nil, new != nil { bounce() }
+                    }
                     .keyframeAnimator(initialValue: 1.0, trigger: taps) { view, scale in
                         view.scaleEffect(scale)
                     } keyframes: { _ in
@@ -160,5 +167,15 @@ struct LivingOrb: View {
                     }
             }
         }
+    }
+}
+
+/// The orb's own tap, left out entirely when a Button around it takes the taps.
+private struct OrbTap: ViewModifier {
+    let isOn: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if isOn { content.simultaneousGesture(TapGesture().onEnded(action)) } else { content }
     }
 }
